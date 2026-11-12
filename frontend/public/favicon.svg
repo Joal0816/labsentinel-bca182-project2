@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">LabSentinel</title>
+  <rect width="64" height="64" rx="16" fill="#183b36"/>
+  <rect x="6" y="6" width="52" height="52" rx="12" fill="none" stroke="#8fa99a" stroke-opacity=".55" stroke-width="1.5"/>
+  <g transform="translate(11.6 11.6) scale(1.7)" fill="none" stroke="#f3d3a2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 16.5 9.1 4l5.1 12.5"/>
+    <path d="M6.1 11.3h6"/>
+    <path d="M14.5 8.2h5v11h-5z"/>
+    <path d="M16.2 11h1.6M16.2 14h1.6M16.2 17h1.6"/>
+  </g>
+</svg>
