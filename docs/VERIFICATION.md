@@ -4,7 +4,7 @@ Record observed results and evidence links only after the test is performed. Hos
 
 | Test | Expected behavior | Observed behavior | Result / evidence |
 |---|---|---|---|
-| PlatformIO build | STM32Cube firmware compiles for the documented MCU profile | Pending | Pending |
+| PlatformIO build | STM32Cube firmware compiles for the documented MCU profile | `pio run -e rt_spark_f407zg_compile_only` succeeded on 2026-12-05; RAM 60,252 / 131,072 bytes, flash 68,608 / 1,048,576 bytes | Pass (compile-only) |
 | Board identity and pin inventory | Exact revision and each enabled mapping match the physical board and matching documentation | Pending board access | Pending |
 | AHT10 | Controlled temperature/humidity changes produce valid, unit-labelled readings | Pending board access | Pending |
 | AP3216C | Repeated light and near-object changes produce readings with honest units | Pending board access | Pending |

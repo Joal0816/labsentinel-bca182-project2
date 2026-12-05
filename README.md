@@ -4,7 +4,7 @@ LabSentinel is an RT-Spark STM32F407 project for logging, monitoring, and contro
 
 ## Project status
 
-The Project 2 directory began with the assignment PDF only. The assigned board is currently unavailable, so the hardware inventory, pin map, Wi-Fi transport, physical sensor readings, upload, and final reliability tests remain pending. No live values should be reported until produced by the actual board.
+The Project 2 firmware now implements the FreeRTOS sensor pipeline, RW007 Wi-Fi transport, MQTT telemetry/status/command/ack path, and local LED/button control on the documented RT-Spark pin map. It compiles for the STM32F407ZG compile-only profile. The assigned board is currently unavailable, so physical sensor readings, Wi-Fi/MQTT delivery, upload, and reliability trials remain pending. No live values should be reported until produced by the actual board.
 
 The repository has two data modes:
 
@@ -17,7 +17,7 @@ The repository has two data modes:
 - Local services: Mosquitto, InfluxDB 2.x, Grafana, and the Python gateway/API.
 - Operator UI: Vite, React, TypeScript; production hosting is demo-only.
 
-See `docs/ARCHITECTURE.md`, `docs/HARDWARE_INVENTORY.md`, and `docs/MQTT_CONTRACT.md` before enabling any board peripheral.
+See `docs/BCA182_Project2_Report.md`, `docs/ARCHITECTURE.md`, `docs/HARDWARE_INVENTORY.md`, and `docs/MQTT_CONTRACT.md` before enabling any board peripheral.
 
 ## Local service setup
 
@@ -42,7 +42,9 @@ If switching from the A record, remove it before adding the CNAME; do not publis
 
 ## Firmware
 
-Run `pio run` from this directory for the compile-only STM32F407ZG foundation. The current MCU profile is not a validated RT-Spark board definition. The ST-LINK protocol entry is required by PlatformIO's board configuration; it does not verify that the assigned board uses ST-LINK. Do not run an upload target until the exact board revision, clock, pin map, memory/linker configuration, debugger, and recovery procedure are verified and recorded in `docs/HARDWARE_INVENTORY.md`.
+Copy `firmware/include/secrets.example.h` to `firmware/include/secrets.h` and fill in the Wi-Fi SSID/password, broker address, group, and device ID before a hardware build. The local `secrets.h` is ignored by Git.
+
+Run `pio run` from this directory for the compile-only STM32F407ZG build. The current MCU profile is not a validated RT-Spark board definition. The ST-LINK protocol entry is required by PlatformIO's board configuration; it does not verify that the assigned board uses ST-LINK. Do not run an upload target until the exact board revision, clock, pin map, memory/linker configuration, debugger, and recovery procedure are verified and recorded in `docs/HARDWARE_INVENTORY.md`.
 
 Run hardware-independent logic checks with `sh tools/run_host_tests.sh`. Gateway schema tests are in `services/gateway/tests/` and can be run in a Python environment with `services/gateway/requirements-dev.txt` installed.
 

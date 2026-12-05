@@ -1,6 +1,6 @@
 # Hardware Inventory and Bring-up Record
 
-**Status: PENDING.** The physical RT-Spark board is not available in the current workspace. The project brief names expected components; no pin, bus, module-population, clock, or output mapping below is verified.
+**Status: PENDING.** The physical RT-Spark board is not available in the current workspace. The firmware currently follows the pin/bus mapping validated on the Project 1 RT-Spark unit (AHT10 on PE0/PE1, AP3216C and ICM20608 on PF1/PF0, RW007 SPI2 pins, PF11 indicator, PC0 button). That mapping must still be revalidated against the exact Project 2 board revision before the inventory below is marked verified.
 
 | Component/resource | Intended use | Mapping / evidence | Status |
 |---|---|---|---|

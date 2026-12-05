@@ -29,12 +29,12 @@ typedef struct {
     bool motion_event;
 } MotionSample;
 
-/* These adapters intentionally fail closed until the physical bus map is verified. */
 bool sensor_port_read_environment(EnvironmentSample *sample);
 bool sensor_port_read_motion(MotionSample *sample);
 bool sensor_port_read_optical(EnvironmentSample *sample);
 bool control_port_set_indicator(bool on);
 bool control_port_read_button(void);
+void sensor_port_init(void);
+void control_port_init(void);
 
 #endif
-

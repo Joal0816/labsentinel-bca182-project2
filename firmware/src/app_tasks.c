@@ -2,7 +2,14 @@
 
 #include "FreeRTOS.h"
 #include "control_logic.h"
+#include "mqtt_client.h"
 #include "queue.h"
+#include "rw007.h"
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#include "secrets.example.h"
+#endif
 #include "semphr.h"
 #include "sensor_port.h"
 #include "stm32f4xx_hal.h"
@@ -23,6 +30,12 @@ typedef struct {
 } ControlEvent;
 
 typedef struct {
+    char command_id[37];
+    bool accepted;
+    IndicatorState actual_state;
+} AckEvent;
+
+typedef struct {
     uint32_t motion_heartbeats;
     uint32_t environment_heartbeats;
     uint32_t control_heartbeats;
@@ -38,6 +51,7 @@ typedef struct {
 } MonitorDiagnostics;
 
 static QueueHandle_t control_queue;
+static QueueHandle_t ack_queue;
 static QueueHandle_t latest_environment;
 static QueueHandle_t latest_motion;
 static TaskHandle_t motion_handle;
@@ -46,8 +60,48 @@ static TaskHandle_t control_handle;
 static TaskHandle_t communication_handle;
 static TaskHandle_t health_handle;
 static volatile MonitorDiagnostics diagnostics = {.hardware_unverified = 1U};
-static IndicatorState actual_indicator = INDICATOR_OFF;
+static volatile IndicatorState actual_indicator = INDICATOR_OFF;
 static char last_command_id[37];
+
+static const char *indicator_name(IndicatorState state)
+{
+    return state == INDICATOR_ON ? "ON" : "OFF";
+}
+
+static void publish_ack(const char *command_id, bool accepted,
+                        IndicatorState state, const char *reason)
+{
+    if (command_id == NULL || command_id[0] == '\0') return;
+    char payload[224];
+    if (reason != NULL) {
+        (void)snprintf(payload, sizeof(payload),
+                       "{\"device_id\":\"%s\",\"command_id\":\"%s\","
+                       "\"accepted\":%s,\"actual_state\":\"%s\",\"reason\":\"%s\"}",
+                       LABSENTINEL_DEVICE, command_id,
+                       accepted ? "true" : "false", indicator_name(state), reason);
+    } else {
+        (void)snprintf(payload, sizeof(payload),
+                       "{\"device_id\":\"%s\",\"command_id\":\"%s\","
+                       "\"accepted\":%s,\"actual_state\":\"%s\"}",
+                       LABSENTINEL_DEVICE, command_id,
+                       accepted ? "true" : "false", indicator_name(state));
+    }
+    (void)mqtt_client_publish_topic_ex(MQTT_TOPIC_ACK, payload, strlen(payload),
+                                       true, false);
+}
+
+static void on_mqtt_command(const char *payload, size_t length)
+{
+    const LabsentinelEnqueueResult result =
+        labsentinel_enqueue_remote_command(payload, length);
+    if (result == LABSENTINEL_ENQUEUE_OK) return;
+
+    IndicatorCommand parsed;
+    if (control_parse_command(payload, length, &parsed) == COMMAND_PARSE_OK) {
+        publish_ack(parsed.command_id, false, actual_indicator,
+                    result == LABSENTINEL_ENQUEUE_FULL ? "queue_full" : "invalid");
+    }
+}
 
 static void motion_task(void *argument)
 {
@@ -100,17 +154,29 @@ static void control_task(void *argument)
 
         if (has_remote == pdPASS) {
             if (event.source == CONTROL_SOURCE_REMOTE) {
-                if (control_command_is_duplicate(event.command_id, last_command_id)) {
-                    diagnostics.command_rejections++;
+                bool accepted = false;
+                const bool duplicate =
+                    control_command_is_duplicate(event.command_id, last_command_id);
+                if (duplicate) {
+                    accepted = true;
                 } else {
                     const bool requested_on = event.requested_state == INDICATOR_ON;
                     if (control_port_set_indicator(requested_on)) {
                         actual_indicator = event.requested_state;
-                        (void)strncpy(last_command_id, event.command_id, sizeof(last_command_id) - 1U);
+                        (void)strncpy(last_command_id, event.command_id,
+                                      sizeof(last_command_id) - 1U);
+                        accepted = true;
                     } else {
                         diagnostics.command_rejections++;
                     }
                 }
+                AckEvent ack = {
+                    .accepted = accepted,
+                    .actual_state = actual_indicator,
+                };
+                (void)strncpy(ack.command_id, event.command_id,
+                              sizeof(ack.command_id) - 1U);
+                (void)xQueueSend(ack_queue, &ack, 0U);
             }
         }
 
@@ -125,14 +191,94 @@ static void control_task(void *argument)
     }
 }
 
+static void publish_status(void)
+{
+    char payload[224];
+    (void)snprintf(payload, sizeof(payload),
+                   "{\"device_id\":\"%s\",\"state\":\"online\","
+                   "\"wifi_connected\":true,\"mqtt_connected\":true,"
+                   "\"actual_output\":\"%s\"}",
+                   LABSENTINEL_DEVICE, indicator_name(actual_indicator));
+    (void)mqtt_client_publish_topic_ex(MQTT_TOPIC_STATUS, payload, strlen(payload),
+                                       true, true);
+}
+
+static void publish_telemetry(uint32_t *sequence, TickType_t now)
+{
+    EnvironmentSample environment = {0};
+    MotionSample motion = {0};
+    (void)xQueuePeek(latest_environment, &environment, 0U);
+    (void)xQueuePeek(latest_motion, &motion, 0U);
+
+    char payload[640];
+    const int length = snprintf(
+        payload, sizeof(payload),
+        "{\"device_id\":\"%s\",\"boot_id\":\"%s-boot\",\"seq\":%lu,"
+        "\"uptime_ms\":%lu,\"temperature_c\":%.2f,\"humidity_pct\":%.2f,"
+        "\"light_raw\":%u,\"light_lux\":%.2f,\"proximity_raw\":%u,"
+        "\"accel_x_g\":%.3f,\"accel_y_g\":%.3f,\"accel_z_g\":%.3f,"
+        "\"gyro_x_dps\":%.2f,\"gyro_y_dps\":%.2f,\"gyro_z_dps\":%.2f,"
+        "\"pitch_deg\":%.2f,\"roll_deg\":%.2f,\"motion_event\":%s,"
+        "\"actual_output\":\"%s\"}",
+        LABSENTINEL_DEVICE, LABSENTINEL_DEVICE, (unsigned long)(*sequence)++,
+        (unsigned long)(now * portTICK_PERIOD_MS),
+        environment.temperature_c, environment.humidity_pct,
+        environment.light_raw, (float)environment.light_raw / 10.0f,
+        environment.proximity_raw,
+        motion.accel_x_g, motion.accel_y_g, motion.accel_z_g,
+        motion.gyro_x_dps, motion.gyro_y_dps, motion.gyro_z_dps,
+        motion.pitch_deg, motion.roll_deg,
+        motion.motion_event ? "true" : "false",
+        indicator_name(actual_indicator));
+
+    if (length > 0 && (size_t)length < sizeof(payload)) {
+        (void)mqtt_client_publish_topic(MQTT_TOPIC_TELEMETRY, payload,
+                                        (size_t)length);
+    }
+}
+
 static void communication_task(void *argument)
 {
     (void)argument;
-    TickType_t wake = xTaskGetTickCount();
+    bool was_connected = false;
+    TickType_t last_telemetry = 0U;
+    TickType_t last_join = 0U;
+    uint32_t sequence = 0U;
+
+    mqtt_client_init();
+    mqtt_client_set_command_handler(on_mqtt_command);
+    (void)rw007_init();
+
     for (;;) {
-        /* Wi-Fi and MQTT adapters remain offline until module and pin mapping are verified. */
+        rw007_poll();
+        if (!rw007_connected() &&
+            (uint32_t)(xTaskGetTickCount() - last_join) >= pdMS_TO_TICKS(10000U)) {
+            last_join = xTaskGetTickCount();
+            (void)rw007_join();
+        }
+        mqtt_client_poll();
+
+        const bool connected = mqtt_client_connected();
+        if (connected && !was_connected) {
+            publish_status();
+        }
+        was_connected = connected;
+
+        AckEvent ack;
+        while (xQueueReceive(ack_queue, &ack, 0U) == pdPASS) {
+            publish_ack(ack.command_id, ack.accepted, ack.actual_state, NULL);
+        }
+
+        const TickType_t now = xTaskGetTickCount();
+        if (connected &&
+            (last_telemetry == 0U ||
+             (uint32_t)(now - last_telemetry) >= pdMS_TO_TICKS(5000U))) {
+            publish_telemetry(&sequence, now);
+            last_telemetry = now;
+        }
+
         diagnostics.communication_heartbeats++;
-        vTaskDelayUntil(&wake, pdMS_TO_TICKS(5000U));
+        vTaskDelay(pdMS_TO_TICKS(50U));
     }
 }
 
@@ -166,18 +312,24 @@ void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
 
 void labsentinel_tasks_start(void)
 {
+    sensor_port_init();
+    control_port_init();
+
     control_queue = xQueueCreate(8U, sizeof(ControlEvent));
+    ack_queue = xQueueCreate(8U, sizeof(AckEvent));
     latest_environment = xQueueCreate(1U, sizeof(EnvironmentSample));
     latest_motion = xQueueCreate(1U, sizeof(MotionSample));
-    configASSERT(control_queue != NULL && latest_environment != NULL && latest_motion != NULL);
+    configASSERT(control_queue != NULL && ack_queue != NULL &&
+                 latest_environment != NULL && latest_motion != NULL);
     vQueueAddToRegistry(control_queue, "control-events");
+    vQueueAddToRegistry(ack_queue, "command-acks");
     vQueueAddToRegistry(latest_environment, "environment-latest");
     vQueueAddToRegistry(latest_motion, "motion-latest");
 
     configASSERT(xTaskCreate(motion_task, "Motion", 384U, NULL, 5U, &motion_handle) == pdPASS);
     configASSERT(xTaskCreate(environment_task, "Environment", 384U, NULL, 3U, &environment_handle) == pdPASS);
     configASSERT(xTaskCreate(control_task, "Control", 384U, NULL, 4U, &control_handle) == pdPASS);
-    configASSERT(xTaskCreate(communication_task, "Communications", 512U, NULL, 2U,
+    configASSERT(xTaskCreate(communication_task, "Communications", 768U, NULL, 2U,
                              &communication_handle) == pdPASS);
     configASSERT(xTaskCreate(health_task, "Health", 256U, NULL, 1U, &health_handle) == pdPASS);
     vTaskStartScheduler();
@@ -204,4 +356,3 @@ LabsentinelEnqueueResult labsentinel_enqueue_remote_command(const char *payload,
     }
     return LABSENTINEL_ENQUEUE_OK;
 }
-

@@ -3,6 +3,7 @@
 !.env.example
 services/mosquitto/passwd
 firmware/include/secrets.local.h
+firmware/include/secrets.h
 node_modules/
 .vercel/
 .impeccable/build/
