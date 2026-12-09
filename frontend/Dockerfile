@@ -3,9 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-ARG VITE_DATA_MODE=actual
-ENV VITE_DATA_MODE=${VITE_DATA_MODE}
-RUN npm run build
+RUN npm run build:actual
 
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

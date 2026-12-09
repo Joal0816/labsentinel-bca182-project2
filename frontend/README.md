@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-The default development server is a safe demo. Open <http://localhost:5173>. To exercise the actual gateway UI, start Vite with `VITE_DATA_MODE=actual npm run dev` and keep the gateway bound to loopback. For the complete stack, use the root Docker Compose instructions instead: actual mode is built into the local Nginx UI and `/api` is proxied to the gateway.
+The default development server is a safe demo. Open <http://localhost:5173>. To exercise the actual gateway UI, run `npm run dev:actual` and keep the gateway bound to loopback; Vite proxies `/api` and `/healthz` to `http://127.0.0.1:8000`. For the complete stack, use the root Docker Compose instructions instead: actual mode is built into the local Nginx UI and `/api` is proxied to the gateway.
 
 The public production build is always demo-only:
 
@@ -21,4 +21,4 @@ The public production build is always demo-only:
 npm run build:demo
 ```
 
-It contains no path capable of publishing an MQTT message. Demo controls update the browser’s simulator state only.
+It contains no path capable of publishing an MQTT message. Demo controls update the browser’s simulator state only. The local Docker image builds the actual mode with `npm run build:actual`.

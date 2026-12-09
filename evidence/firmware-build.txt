@@ -1,0 +1,29 @@
+Processing rt_spark_f407zg_compile_only (platform: ststm32@20.0.0; board: rtspark_f407zg_unverified; framework: stm32cube)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/ststm32/rtspark_f407zg_unverified.html
+PLATFORM: ST STM32 (20.0.0) > RT-Spark STM32F407ZG compile-only profile (hardware unverified)
+HARDWARE: STM32F407ZGT6 16MHz, 128KB RAM, 1MB Flash
+PACKAGES: 
+ - framework-stm32cubef4 @ 1.28.3 
+ - tool-ldscripts-ststm32 @ 0.3.0 
+ - toolchain-gccarmnoneeabi @ 1.70201.0 (7.2.1)
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 0 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Warning! Unknown upload protocol stlink
+Archiving .pio\build\rt_spark_f407zg_compile_only\libFrameworkCMSISDevice.a
+Linking .pio\build\rt_spark_f407zg_compile_only\firmware.elf
+Checking size .pio\build\rt_spark_f407zg_compile_only\firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [=====     ]  46.0% (used 60252 bytes from 131072 bytes)
+Flash: [=         ]   6.5% (used 68608 bytes from 1048576 bytes)
+========================= [SUCCESS] Took 14.61 seconds =========================
+
+Environment                   Status    Duration
+----------------------------  --------  ------------
+rt_spark_f407zg_compile_only  SUCCESS   00:00:14.607
+========================= 1 succeeded in 00:00:14.607 =========================

@@ -53,7 +53,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 
 .app-shell { min-height: 100vh; }
 .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; display: flex; width: 244px; flex-direction: column; padding: 26px 16px 15px; color: #f5f1e5; background: var(--pine); }
-.brand { display: flex; align-items: center; gap: 11px; padding: 0 9px; color: inherit; text-decoration: none; }
+.brand { display: flex; min-height: 44px; align-items: center; gap: 11px; padding: 0 9px; color: inherit; text-decoration: none; }
 .brand-mark { display: grid; width: 39px; height: 39px; place-items: center; color: #f3d3a2; border: 1px solid rgb(255 255 255 / 28%); border-radius: 12px; }
 .brand-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px; font-size: 17px; font-weight: 700; letter-spacing: -.035em; }
 .brand-name > span { color: #e0c593; }
@@ -172,7 +172,7 @@ h1, h2, h3, p { margin-top: 0; }
 
 .trend-heading { margin-bottom: 10px; }
 .range-pills { display: flex; gap: 2px; padding: 3px; border: 1px solid #e8e5dc; border-radius: 7px; background: #f8f6ef; }
-.range-pills button { min-width: 38px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 5px; color: #66756e; background: transparent; font-size: 10px; font-weight: 600; cursor: pointer; }
+.range-pills button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 5px; color: #66756e; background: transparent; font-size: 10px; font-weight: 600; cursor: pointer; }
 .range-pills button.selected { color: #26483d; background: #fffef9; box-shadow: 0 1px 3px rgb(32 43 43 / 12%); }
 .chart-frame { position: relative; min-height: 205px; padding: 5px 0 0; }
 .chart-y-labels { position: absolute; top: 17px; bottom: 44px; left: 0; display: flex; flex-direction: column; justify-content: space-between; color: #6c7972; font-size: 9px; font-variant-numeric: tabular-nums; }
@@ -207,7 +207,7 @@ h1, h2, h3, p { margin-top: 0; }
 .section-kicker { display: block; color: #66766c; font-size: 9px; font-weight: 700; letter-spacing: .13em; }
 .mission-strip h2 { margin: 5px 0 4px; color: #243a33; font-size: 17px; letter-spacing: -.035em; }
 .mission-strip-head p { margin: 0; color: #5d6d62; font-size: 10px; }
-.mission-count { display: grid; min-width: 65px; padding: 5px 8px; border: 1px solid #d9cfb7; border-radius: 8px; color: #365043; background: #f7f3e9; cursor: pointer; }
+.mission-count { display: grid; min-width: 65px; min-height: 44px; padding: 5px 8px; border: 1px solid #d9cfb7; border-radius: 8px; color: #365043; background: #f7f3e9; cursor: pointer; }
 .mission-count strong { font-size: 18px; font-variant-numeric: tabular-nums; }
 .mission-count small { color: #6d766a; font-size: 11px; }
 .mission-count span { color: #647165; font-size: 8px; }
@@ -230,7 +230,7 @@ h1, h2, h3, p { margin-top: 0; }
 .trend-page-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 15px; padding: 0 1px 2px; }
 .trend-page-toolbar h2 { margin: 0; color: #293d36; font-size: 17px; letter-spacing: -.03em; }
 .trend-page-toolbar p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
-.range-pills.wide button { min-width: 44px; min-height: 31px; }
+.range-pills.wide button { min-width: 44px; min-height: 44px; }
 .expanded-chart { padding: 23px; }
 .chart-summary { display: flex; gap: clamp(24px, 6vw, 80px); padding: 0 0 16px; border-bottom: 1px solid #ece9df; }
 .chart-summary > div { display: grid; gap: 5px; }
@@ -404,7 +404,7 @@ h1, h2, h3, p { margin-top: 0; }
   .sensor-value strong { font-size: 17px; }
   .panel-heading { gap: 6px; }
   .mini-state { font-size: 9px; }
-  .range-pills button { min-width: 28px; padding: 0 5px; }
+  .range-pills button { min-width: 44px; padding: 0 5px; }
   .chart-summary { gap: 5px; }
   .chart-summary strong { font-size: 17px; }
   .passport-intro { gap: 8px; }

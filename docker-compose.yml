@@ -54,10 +54,7 @@ services:
       - "8000"
 
   frontend:
-    build:
-      context: ./frontend
-      args:
-        VITE_DATA_MODE: actual
+    build: ./frontend
     container_name: labsentinel-ui
     restart: unless-stopped
     ports:

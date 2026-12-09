@@ -9,7 +9,7 @@ RT-Spark sensors and button/LED
   -> authenticated local Mosquitto
   -> Python gateway: validate, ingest, query, command, live event stream
   -> InfluxDB -> Grafana history and alerts
-  -> React operator UI via same-origin HTTP/SSE
+  -> React operator UI via same-origin HTTP polling (the gateway also exposes an authenticated SSE stream)
 ```
 
 The browser does not receive broker or Influx credentials and never talks directly to MQTT. The gateway is the boundary between browser requests, MQTT topics, and InfluxDB. The public deployment is demo-only; the local actual mode reads from the gateway and never substitutes fixture data for missing device values.

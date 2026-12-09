@@ -136,12 +136,13 @@ Default startup state is OFF. The output is a low-voltage onboard LED, not an ex
 
 | Check | Command | Result |
 |---|---|---|
-| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass; RAM 60,252 / 131,072 B, flash 68,608 / 1,048,576 B |
-| Fresh-clone build without local secrets | rename `secrets.h`, run `pio run` | Pass via `secrets.example.h` fallback |
-| Host logic checks | `sh tools/run_host_tests.sh` | Pass |
-| Gateway schema tests | `pytest -q` in `services/gateway` | 5 passed |
-| Frontend production build | `npm run build` in `frontend` | Pass |
-| Float formatting link | `arm-none-eabi-nm firmware.elf \| grep _printf_float` | `_printf_float` present |
+| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass on 2026-12-09; RAM 60,252 / 131,072 B, flash 68,608 / 1,048,576 B (`evidence/firmware-build.txt`) |
+| Fresh-clone build without local secrets | rename `secrets.h`, run `pio run` | Pass via `secrets.example.h` fallback (`evidence/firmware-build-no-secrets.txt`) |
+| Host logic checks | `CC="zig cc" sh tools/run_host_tests.sh` | Pass on 2026-12-09 (`evidence/host-tests.txt`) |
+| Gateway schema and bridge tests | `pytest -q` in `services/gateway` | 10 passed on 2026-12-09 (`evidence/gateway-tests.txt`) |
+| Frontend builds | `npm run build` and `npm run build:actual` in `frontend` | Pass on 2026-12-09 (`evidence/frontend-build.txt`, `evidence/frontend-build-actual.txt`) |
+| Operator UI states | Browser verification at 1440 px and 390 px | Demo labels and simulated acknowledgment pass; wrong password rejected; actual mode showed offline/stale with unavailable values and disabled controls; keyboard, touch-target, and reduced-motion checks pass (`evidence/2026-12-09_operator-ui_*.png`) |
+| Float formatting link | `arm-none-eabi-nm firmware.elf \| grep _printf_float` | `_printf_float` present (`evidence/firmware-symbols.txt`) |
 
 ### Hardware verification pending
 

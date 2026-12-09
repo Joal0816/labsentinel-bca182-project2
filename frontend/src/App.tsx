@@ -25,7 +25,7 @@ type Snapshot = {
 type Mission = { id: string; title: string; detail: string; done: boolean };
 type LogEntry = { id: string; title: string; detail: string; time: string; kind: 'reading' | 'command' | 'motion' };
 
-const IS_ACTUAL = import.meta.env.VITE_DATA_MODE === 'actual';
+const IS_ACTUAL = import.meta.env.MODE === 'actual';
 const windowOptions: WindowKey[] = ['1h', '6h', '24h', '7d'];
 const chartColors = { temperature: '#c65b43', humidity: '#4d7fa2' };
 const startTime = Date.now();
@@ -237,17 +237,16 @@ export default function App() {
   const completed = missions.filter((mission) => mission.done).length;
   const displayPageTitle = page === 'station' ? 'Station overview' : page === 'trends' ? 'Sensor trends' : 'Field notes';
 
-  const markMission = useCallback((id: string, message: string) => {
+  const markMission = useCallback((id: string) => {
     setMissions((current) => current.map((mission) => mission.id === id ? { ...mission, done: true } : mission));
     setFlashMission(id);
     window.setTimeout(() => setFlashMission(''), 1200);
-    setCommandMessage(message);
   }, []);
 
   const navigate = (nextPage: Page) => {
     setPage(nextPage); setMenuOpen(false);
-    if (demoMode && nextPage === 'trends') markMission('trend', 'Demo field note added: trend explored.');
-    if (demoMode && nextPage === 'station') markMission('readings', 'Demo field note added: station readings inspected.');
+    if (demoMode && nextPage === 'trends') markMission('trend');
+    if (demoMode && nextPage === 'station') markMission('readings');
   };
 
   async function toggleOutput(next: 'ON' | 'OFF') {
@@ -258,7 +257,7 @@ export default function App() {
         setDemoOutput(next);
         setCommandMessage(`Demo acknowledgment received · indicator is ${next.toLowerCase()}.`);
         setDemoEvents((events) => [{ id: `command-${Date.now()}`, title: `Indicator ${next.toLowerCase()} · simulated`, detail: 'Demo command round-trip · no hardware connected', time: 'Just now', kind: 'command' as const }, ...events].slice(0, 5));
-        markMission('command', 'Demo field note added: simulated acknowledgment received.');
+        markMission('command');
         setCommandBusy(false); setRequestedOutput(null);
       }, 620);
       return;

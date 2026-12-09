@@ -8,9 +8,11 @@ This directory is for observed evidence only. Do not add fabricated screenshots,
 |---|---|---|
 | Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | `firmware-build.txt` |
 | Fresh-clone build without local secrets | temporarily rename `firmware/include/secrets.h`, run `pio run` | `firmware-build-no-secrets.txt` |
-| Host logic tests | `sh tools/run_host_tests.sh` | `host-tests.txt` |
-| Gateway schema tests | `cd services/gateway && python -m pytest -q` | `gateway-tests.txt` |
+| Host logic tests | `sh tools/run_host_tests.sh`; set `CC` if no host compiler is installed, e.g. `CC="zig cc" sh tools/run_host_tests.sh` | `host-tests.txt` |
+| Gateway schema and bridge tests | `cd services/gateway && python -m pytest -q` | `gateway-tests.txt` |
 | Frontend build | `cd frontend && npm ci && npm run build` | `frontend-build.txt` |
+| Frontend actual build | `cd frontend && npm run build:actual` | `frontend-build-actual.txt` |
+| Operator UI demo and actual-offline states | `npm run dev` or `npm run dev:actual` with the local gateway; check labels, login, stale/offline state, responsive layout, keyboard, and reduced motion | `YYYY-MM-DD_operator-ui_<state>.png` |
 | Float printf link check | `arm-none-eabi-nm firmware.elf \| grep _printf_float` | `firmware-symbols.txt` |
 
 ## Hardware evidence required
