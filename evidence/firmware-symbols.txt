@@ -1,1 +1,2 @@
-0800c930 W _printf_float
+0800cf2c W _printf_float
+0800fda0 T _write

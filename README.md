@@ -4,7 +4,9 @@ LabSentinel is an RT-Spark STM32F407 project for logging, monitoring, and contro
 
 ## Project status
 
-The Project 2 firmware now implements the FreeRTOS sensor pipeline, RW007 Wi-Fi transport, MQTT telemetry/status/command/ack path, and local LED/button control on the documented RT-Spark pin map. It compiles for the STM32F407ZG compile-only profile. The assigned board is currently unavailable, so physical sensor readings, Wi-Fi/MQTT delivery, upload, and reliability trials remain pending. No live values should be reported until produced by the actual board.
+The Project 2 firmware implements the FreeRTOS sensor pipeline, RW007 Wi-Fi transport, MQTT telemetry/status/command/ack path, and local LED/button control on the documented RT-Spark pin map. It compiles for the STM32F407ZG compile-only profile. Sensor values that have not been read successfully are published as JSON `null`, never as zero; the AP3216C lux value stays `null` until its conversion is verified. The assigned board is currently unavailable, so physical sensor readings, Wi-Fi/MQTT delivery, upload, and reliability trials remain pending. No live values should be reported until produced by the actual board.
+
+`tools/simulate_device.py` publishes the same MQTT contract from a host so the gateway, InfluxDB, Grafana, and operator UI can be exercised without the board. Its output is labeled software-simulation data and is not hardware evidence.
 
 The repository has two data modes:
 
@@ -17,14 +19,17 @@ The repository has two data modes:
 - Local services: Mosquitto, InfluxDB 2.x, Grafana, and the Python gateway/API.
 - Operator UI: Vite, React, TypeScript; production hosting is demo-only.
 
-See `docs/BCA182_Project2_Report.md`, `docs/ARCHITECTURE.md`, `docs/HARDWARE_INVENTORY.md`, and `docs/MQTT_CONTRACT.md` before enabling any board peripheral.
+See `docs/BCA182_Project2_Report.md`, `docs/ARCHITECTURE.md`, `docs/HARDWARE_INVENTORY.md`, `docs/MQTT_CONTRACT.md`, and `docs/API_CONTRACT.md` before enabling any board peripheral or adding a client.
 
 ## Local service setup
 
-1. Copy `.env.example` to `.env` and replace every placeholder with local values. Never commit `.env`.
-2. Start Mosquitto, InfluxDB, Grafana, and the gateway with `docker compose up --build`.
-3. Provision the local Influx bucket and Grafana dashboard as described in `services/gateway/README.md` and `docs/ARCHITECTURE.md`.
-4. Run the operator UI with `cd frontend && npm ci && npm run dev`; this is a safe demo preview. To connect the UI to the local gateway, use `npm run dev:actual` or start the full Docker Compose stack.
+1. Run `sh tools/bootstrap_local.sh`. It creates `.env` with generated credentials, creates the ignored Mosquitto password file, and copies `firmware/include/secrets.h` from the template when it is missing. Docker must be installed.
+2. Edit `.env` (`GROUP_ID`, `DEVICE_ID`) and fill in the Wi-Fi/broker values in `firmware/include/secrets.h`. Never commit either file.
+3. Start Mosquitto, InfluxDB, Grafana, the gateway, and the UI with `docker compose up --build -d`.
+4. Provision the local Influx bucket and Grafana dashboard as described in `services/gateway/README.md` and `docs/ARCHITECTURE.md`.
+5. Run the operator UI with `cd frontend && npm ci && npm run dev` for the demo preview, or use the Compose UI at `http://127.0.0.1:8080` for actual mode.
+
+Without the board, publish simulated contract messages with `python tools/simulate_device.py --scenario motion`. The gateway, database, dashboard, and UI then exercise the full software path; sensor values in that run are simulated and must not be presented as live measurements.
 
 The gateway and dashboards are intended for a trusted local network. Configure a broker password file and ACL before connecting hardware. Public hosting contains demo mode only and has no device secrets. Dashboard build and run details are in `frontend/README.md`.
 
@@ -46,7 +51,9 @@ Copy `firmware/include/secrets.example.h` to `firmware/include/secrets.h` and fi
 
 Run `pio run` from this directory for the compile-only STM32F407ZG build. The current MCU profile is not a validated RT-Spark board definition. The ST-LINK protocol entry is required by PlatformIO's board configuration; it does not verify that the assigned board uses ST-LINK. Do not run an upload target until the exact board revision, clock, pin map, memory/linker configuration, debugger, and recovery procedure are verified and recorded in `docs/HARDWARE_INVENTORY.md`.
 
-Run hardware-independent logic checks with `sh tools/run_host_tests.sh`. Gateway schema tests are in `services/gateway/tests/` and can be run in a Python environment with `services/gateway/requirements-dev.txt` installed.
+Serial diagnostics are off until a debug UART is confirmed: set `LABSENTINEL_CONSOLE_UART` in `secrets.h` to the verified instance (1–6). Health lines then print once per minute. The AP3216C lux value is withheld until `LABSENTINEL_LUX_VERIFIED` is defined after comparing the conversion with a reference meter.
+
+Run hardware-independent checks with `sh tools/run_host_tests.sh` (set `CC="zig cc"` when no host compiler is on `PATH`). Validate the firmware JSON against the gateway schemas with `python tools/check_payload_schema.py --cc "zig cc"`. Gateway tests are in `services/gateway/tests/` and run with `services/gateway/requirements-dev.txt` installed. The GitHub Actions workflow runs all of these plus both frontend builds.
 
 ## Submission evidence
 

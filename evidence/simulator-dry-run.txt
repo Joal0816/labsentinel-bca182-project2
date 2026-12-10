@@ -1,0 +1,3 @@
+telemetry {"device_id":"rt-spark-01","boot_id":"rt-spark-01-dryrun00","seq":0,"uptime_ms":0,"temperature_c":24.6,"humidity_pct":53.5,"light_raw":420,"light_lux":null,"proximity_raw":12,"accel_x_g":0.31,"accel_y_g":-0.18,"accel_z_g":0.95,"gyro_x_dps":8.5,"gyro_y_dps":-3.2,"gyro_z_dps":1.4,"pitch_deg":12.0,"roll_deg":-7.5,"motion_event":true,"actual_output":"OFF"}
+status {"device_id":"rt-spark-01","state":"online","wifi_connected":true,"mqtt_connected":true,"actual_output":"OFF"}
+ack {"device_id":"rt-spark-01","command_id":"dry-run-1","accepted":true,"actual_state":"ON"}

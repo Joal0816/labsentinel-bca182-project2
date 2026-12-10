@@ -39,6 +39,9 @@ function demoPoints(windowKey: WindowKey = '6h'): Point[] {
       temperature_c: 23.1 + Math.sin(phase) * 0.58 + Math.cos(phase * 0.56) * 0.22,
       humidity_pct: 51.7 + Math.cos(phase * 0.8) * 2.6 + Math.sin(phase * 0.32) * 1.1,
       light_lux: 346 + Math.sin(phase * 0.45) * 26,
+      proximity_raw: 8 + Math.round(Math.abs(Math.sin(phase)) * 6),
+      pitch_deg: Math.sin(phase * 0.4) * 1.2,
+      roll_deg: Math.cos(phase * 0.5) * 0.8,
       motion_event: index === 22 || index === 31,
       actual_output: 'OFF',
     };
@@ -91,14 +94,39 @@ function SensorReading({ icon, label, value, unit, tone, footer }: { icon: strin
 function TrendChart({ points, windowKey }: { points: Point[]; windowKey: WindowKey }) {
   const W = 720; const H = 232; const pad = { top: 16, right: 14, bottom: 32, left: 40 };
   const series = useMemo(() => {
-    const values = points.map((point) => point.temperature_c).filter((value): value is number => typeof value === 'number');
-    const humidity = points.map((point) => point.humidity_pct).filter((value): value is number => typeof value === 'number');
+    const timestamps = points
+      .map((point) => point._time ? new Date(point._time).getTime() : NaN)
+      .filter((value): value is number => Number.isFinite(value));
+    const useTime = timestamps.length > 1 && Math.max(...timestamps) > Math.min(...timestamps);
+    const timeMin = useTime ? Math.min(...timestamps) : 0;
+    const timeMax = useTime ? Math.max(...timestamps) : 0;
+    const xAt = (point: Point, index: number) => {
+      const time = point._time ? new Date(point._time).getTime() : NaN;
+      if (useTime && Number.isFinite(time)) {
+        return pad.left + (time - timeMin) * (W - pad.left - pad.right) / (timeMax - timeMin);
+      }
+      return pad.left + (points.length <= 1 ? 0 : index * (W - pad.left - pad.right) / (points.length - 1));
+    };
+    const collect = (key: 'temperature_c' | 'humidity_pct') => points
+      .map((point, index) => {
+        const value = point[key];
+        return typeof value === 'number' ? { value, x: xAt(point, index) } : null;
+      })
+      .filter((sample): sample is { value: number; x: number } => sample !== null);
+    const temps = collect('temperature_c');
+    const humidity = collect('humidity_pct');
+    const values = temps.map((sample) => sample.value);
     const min = values.length ? Math.floor(Math.min(...values) - 0.35) : 20;
     const max = values.length ? Math.ceil(Math.max(...values) + 0.35) : 26;
-    const x = (i: number, count: number) => pad.left + (count <= 1 ? 0 : i * (W - pad.left - pad.right) / (count - 1));
     const y = (value: number) => pad.top + (max - value) * (H - pad.top - pad.bottom) / Math.max(1, max - min);
-    const pathFor = (input: number[]) => input.map((v, i) => `${i === 0 ? 'M' : 'L'} ${x(i, input.length).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
-    return { min, max, temp: pathFor(values), humidity: pathFor(humidity.map((v) => min + (v - 45) / 5)), x, y, count: values.length };
+    const pathFor = (samples: { value: number; x: number }[], mapValue: (value: number) => number = (value) => value) =>
+      samples.map((sample, index) => `${index === 0 ? 'M' : 'L'} ${sample.x.toFixed(1)} ${y(mapValue(sample.value)).toFixed(1)}`).join(' ');
+    return {
+      min, max, x: xAt, y, count: values.length,
+      temp: pathFor(temps),
+      tempLast: temps[temps.length - 1],
+      humidity: pathFor(humidity, (value) => min + (value - 45) / 5),
+    };
   }, [points]);
   const labelsByWindow: Record<WindowKey, string[]> = {
     '1h': ['−60m', '−45m', '−30m', '−15m', 'Now'],
@@ -116,7 +144,7 @@ function TrendChart({ points, windowKey }: { points: Point[]; windowKey: WindowK
       <path d={`${series.temp} L ${W - pad.right} ${H - pad.bottom} L ${pad.left} ${H - pad.bottom} Z`} fill="url(#temp-area)" />
       <path d={series.temp} fill="none" stroke={chartColors.temperature} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
       <path d={series.humidity} fill="none" stroke={chartColors.humidity} strokeWidth="2.1" strokeDasharray="5 6" strokeLinecap="round" strokeLinejoin="round" />
-      {points.slice(-1).map((point, i) => typeof point.temperature_c === 'number' ? <circle key={i} cx={W - pad.right} cy={series.y(point.temperature_c)} r="4.5" className="chart-dot" /> : null)}
+      {series.tempLast ? <circle cx={series.tempLast.x} cy={series.y(series.tempLast.value)} r="4.5" className="chart-dot" /> : null}
       {labels.map((label, index) => <text key={label} x={pad.left + index * (W - pad.left - pad.right) / 4} y={H - 8} textAnchor={index === 0 ? 'start' : index === 4 ? 'end' : 'middle'} className="chart-axis">{label}</text>)}
     </svg> : <div className="chart-empty"><Icon name="trends" size={26} /><strong>No trend samples yet</strong><span>When the device reports readings, they will appear here.</span></div>}
     <div className="chart-legend"><span><i className="legend-dot temp" />Temperature</span><span><i className="legend-dot humidity" />Humidity · scaled for comparison</span></div>
@@ -266,7 +294,16 @@ export default function App() {
       const response = await fetch('/api/commands/indicator', {
         method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ state: next }),
       });
-      if (!response.ok) throw new Error(response.status === 503 ? 'Gateway or device command channel is unavailable.' : `Command failed (${response.status}).`);
+      if (!response.ok) {
+        let detail = '';
+        try {
+          const body = await response.json() as { detail?: unknown };
+          detail = typeof body.detail === 'string' ? body.detail : '';
+        } catch {
+          detail = '';
+        }
+        throw new Error(detail || (response.status === 503 ? 'Gateway or device command channel is unavailable.' : `Command failed (${response.status}).`));
+      }
       const result = await response.json() as { command_id: string; accepted: boolean | null; actual_state: OutputState; reason?: string | null; timed_out?: boolean };
       if (result.accepted && result.actual_state === next) {
         setCommandMessage(`Device acknowledged ${next.toLowerCase()} · actual state verified.`);
@@ -343,8 +380,10 @@ export default function App() {
               <div className="sensor-list">
                 <SensorReading icon="thermo" label="Temperature" value={fmt(latest?.temperature_c)} unit="°C" tone="tone-terracotta" footer="AHT10 · ambient" />
                 <SensorReading icon="drop" label="Relative humidity" value={fmt(latest?.humidity_pct)} unit="%" tone="tone-blue" footer="AHT10 · ambient" />
-                <SensorReading icon="light" label="Illuminance" value={fmt(latest?.light_lux, 0)} unit="lux" tone="tone-amber" footer="AP3216C · light" />
+                <SensorReading icon="light" label="Illuminance" value={fmt(latest?.light_lux ?? latest?.light_raw, 0)} unit={typeof latest?.light_lux === 'number' ? 'lux' : ''} tone="tone-amber" footer={typeof latest?.light_lux === 'number' ? 'AP3216C · calibrated lux' : 'AP3216C · raw ALS counts'} />
+                <SensorReading icon="signal" label="Proximity" value={fmt(latest?.proximity_raw, 0)} unit="count" tone="tone-pine" footer="AP3216C · proximity count" />
                 <SensorReading icon="motion" label="Movement" value={latest?.motion_event === undefined ? '—' : latest.motion_event ? 'Detected' : 'Still'} unit="" tone="tone-pine" footer="ICM20608 · motion" />
+                <SensorReading icon="thermo" label="Tilt" value={`${fmt(latest?.pitch_deg)} / ${fmt(latest?.roll_deg)}`} unit="°" tone="tone-blue" footer="ICM20608 · pitch / roll" />
               </div>
               <div className="sensor-footnote"><Icon name="clock" size={15} /><span>Sensor values are reported by the gateway. A dash means no value is available.</span></div>
             </section>
@@ -352,7 +391,7 @@ export default function App() {
             <section className="panel output-panel">
               <div className="panel-heading"><div><h2>Indicator output</h2><p>Requested and actual state stay separate</p></div><span className="output-symbol"><span /></span></div>
               <div className="output-state"><span className="output-label">ACTUAL STATE</span><div className={`output-reading ${output === 'ON' ? 'lit' : ''}`}><span className="output-lamp" /><strong>{output}</strong>{requestedOutput && <small>Requesting {requestedOutput}</small>}</div></div>
-              <div className="output-actions"><button className={`button button-on ${output === 'ON' ? 'selected' : ''}`} onClick={() => void toggleOutput('ON')} disabled={commandBusy || !demoMode && !isOnline} aria-pressed={output === 'ON'}>{commandBusy && requestedOutput === 'ON' ? <span className="button-spinner" /> : null}Turn on</button><button className={`button button-off ${output === 'OFF' ? 'selected' : ''}`} onClick={() => void toggleOutput('OFF')} disabled={commandBusy || !demoMode && !isOnline} aria-pressed={output === 'OFF'}>{commandBusy && requestedOutput === 'OFF' ? <span className="button-spinner" /> : null}Turn off</button></div>
+              <div className="output-actions"><button className={`button button-on ${output === 'ON' ? 'selected' : ''}`} onClick={() => void toggleOutput('ON')} disabled={commandBusy || (!demoMode && (!isOnline || isStale))} aria-pressed={output === 'ON'}>{commandBusy && requestedOutput === 'ON' ? <span className="button-spinner" /> : null}Turn on</button><button className={`button button-off ${output === 'OFF' ? 'selected' : ''}`} onClick={() => void toggleOutput('OFF')} disabled={commandBusy || (!demoMode && (!isOnline || isStale))} aria-pressed={output === 'OFF'}>{commandBusy && requestedOutput === 'OFF' ? <span className="button-spinner" /> : null}Turn off</button></div>
               <p className="command-feedback" role="status" aria-live="polite">{commandMessage || (demoMode ? 'Try a simulated control request.' : 'Control is available when the device is connected.')}</p>
               {demoMode && <p className="demo-control-note"><Icon name="shield" size={14} />Demo only · no command reaches hardware</p>}
             </section>
@@ -375,8 +414,8 @@ export default function App() {
 
         {page === 'trends' && <section className="trend-page">
           <div className="trend-page-toolbar"><div><h2>Sensor history</h2><p>{demoMode ? 'Illustrative fixture series · clearly labeled demo data' : 'Measurements stored by the local InfluxDB gateway'}</p></div><div className="range-pills wide" role="group" aria-label="Select history window">{windowOptions.map((option) => <button key={option} className={windowKey === option ? 'selected' : ''} onClick={() => setWindowKey(option)} aria-pressed={windowKey === option}>{option}</button>)}</div></div>
-          <section className="panel expanded-chart"><div className="chart-summary"><div><span className="chart-kicker">TEMPERATURE</span><strong>{fmt(latest?.temperature_c)}<small>°C</small></strong><span>Current reading</span></div><div><span className="chart-kicker">HUMIDITY</span><strong>{fmt(latest?.humidity_pct)}<small>%</small></strong><span>Current reading</span></div><div><span className="chart-kicker">ILLUMINANCE</span><strong>{fmt(latest?.light_lux, 0)}<small>lux</small></strong><span>Current reading</span></div></div><TrendChart points={points} windowKey={windowKey} /></section>
-          <section className="panel trend-details"><div className="panel-heading"><div><h2>Reading notes</h2><p>Sensor coverage and current state</p></div></div><div className="coverage-grid"><div><span className="coverage-swatch temp" /><strong>Temperature</strong><small>AHT10 · Celsius</small><b>{latest?.temperature_c === undefined ? 'No data' : 'Reporting'}</b></div><div><span className="coverage-swatch humidity" /><strong>Humidity</strong><small>AHT10 · relative percent</small><b>{latest?.humidity_pct === undefined ? 'No data' : 'Reporting'}</b></div><div><span className="coverage-swatch light" /><strong>Light</strong><small>AP3216C · lux</small><b>{latest?.light_lux === undefined ? 'No data' : 'Reporting'}</b></div><div><span className="coverage-swatch motion" /><strong>Motion</strong><small>ICM20608 · event detection</small><b>{latest?.motion_event === undefined ? 'No data' : 'Reporting'}</b></div></div></section>
+          <section className="panel expanded-chart"><div className="chart-summary"><div><span className="chart-kicker">TEMPERATURE</span><strong>{fmt(latest?.temperature_c)}<small>°C</small></strong><span>Current reading</span></div><div><span className="chart-kicker">HUMIDITY</span><strong>{fmt(latest?.humidity_pct)}<small>%</small></strong><span>Current reading</span></div><div><span className="chart-kicker">ILLUMINANCE</span><strong>{fmt(latest?.light_lux ?? latest?.light_raw, 0)}<small>{typeof latest?.light_lux === 'number' ? 'lux' : 'counts'}</small></strong><span>Current reading</span></div></div><TrendChart points={points} windowKey={windowKey} /></section>
+          <section className="panel trend-details"><div className="panel-heading"><div><h2>Reading notes</h2><p>Sensor coverage and current state</p></div></div><div className="coverage-grid"><div><span className="coverage-swatch temp" /><strong>Temperature</strong><small>AHT10 · Celsius</small><b>{latest?.temperature_c === undefined ? 'No data' : 'Reporting'}</b></div><div><span className="coverage-swatch humidity" /><strong>Humidity</strong><small>AHT10 · relative percent</small><b>{latest?.humidity_pct === undefined ? 'No data' : 'Reporting'}</b></div><div><span className="coverage-swatch light" /><strong>Light</strong><small>{typeof latest?.light_lux === 'number' ? 'AP3216C · calibrated lux' : 'AP3216C · raw counts'}</small><b>{(latest?.light_lux ?? latest?.light_raw) === undefined ? 'No data' : 'Reporting'}</b></div><div><span className="coverage-swatch motion" /><strong>Motion</strong><small>ICM20608 · event detection</small><b>{latest?.motion_event === undefined ? 'No data' : 'Reporting'}</b></div></div></section>
           {demoMode && <p className="demo-footnote">Every value in this view is simulated for demonstration. It is not a live equipment reading.</p>}
         </section>}
 

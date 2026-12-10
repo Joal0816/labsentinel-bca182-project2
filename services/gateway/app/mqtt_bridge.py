@@ -7,7 +7,7 @@ import queue
 import threading
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any
 
 import paho.mqtt.client as mqtt
 from influxdb_client import InfluxDBClient, Point, WritePrecision
@@ -39,13 +39,18 @@ class MqttBridge:
         self.latest_lock = threading.Lock()
         self.ack_waiters: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Future]] = {}
         self.ack_lock = threading.Lock()
-        self.loop: asyncio.AbstractEventLoop | None = None
-        self.subscribers: set[asyncio.Queue[dict[str, Any]]] = set()
-        self.subscribers_lock = threading.Lock()
+        self.stats: dict[str, Any] = {
+            "telemetry_received": 0,
+            "sequence_gaps": 0,
+            "boot_changes": 0,
+            "rejected_payloads": 0,
+            "last_seq": None,
+            "last_boot_id": None,
+        }
+        self.stats_lock = threading.Lock()
         self.writer_thread = threading.Thread(target=self._write_worker, name="influx-writer", daemon=True)
 
-    def start(self, loop: asyncio.AbstractEventLoop) -> None:
-        self.loop = loop
+    def start(self) -> None:
         self.writer_thread.start()
         self.client.connect_async(self.settings.mqtt_host, self.settings.mqtt_port, keepalive=30)
         self.client.loop_start()
@@ -64,11 +69,9 @@ class MqttBridge:
         root = f"{self.settings.topic_prefix}/{self.settings.group_id}/+"
         for suffix in ("telemetry", "status", "ack"):
             client.subscribe(f"{root}/{suffix}", qos=1)
-        self._publish_event({"type": "gateway", "mqtt_connected": True})
 
     def _on_disconnect(self, client, userdata, disconnect_flags, reason_code, properties) -> None:
         self.connected.clear()
-        self._publish_event({"type": "gateway", "mqtt_connected": False})
 
     def _on_message(self, client, userdata, message) -> None:
         received_at = datetime.now(timezone.utc)
@@ -97,11 +100,16 @@ class MqttBridge:
                 record = parsed.model_dump(mode="json", exclude_none=True)
         except Exception as exc:
             logger.warning("Rejected invalid MQTT payload on %s: %s", message.topic, exc)
+            with self.stats_lock:
+                self.stats["rejected_payloads"] += 1
             return
 
-        event = {"type": suffix, "received_at": received_at.isoformat(), "data": record}
+        if suffix == "telemetry":
+            self._record_telemetry(record)
         if suffix in ("telemetry", "status"):
             with self.latest_lock:
+                if suffix == "status" and "fault_code" not in record:
+                    self.latest.pop("fault_code", None)
                 self.latest.update(record)
                 self.latest["last_received_at"] = received_at.isoformat()
                 self.latest["device_id"] = device_id
@@ -111,33 +119,24 @@ class MqttBridge:
             logger.error("Influx write queue full; dropping %s from %s", suffix, device_id)
         if suffix == "ack":
             self._resolve_ack(record)
-        self._publish_event(event)
 
-    def _publish_event(self, event: dict[str, Any]) -> None:
-        if self.loop is None or self.loop.is_closed():
-            return
-        self.loop.call_soon_threadsafe(self._broadcast, event)
+    def _record_telemetry(self, record: dict[str, Any]) -> None:
+        with self.stats_lock:
+            self.stats["telemetry_received"] += 1
+            previous_boot = self.stats["last_boot_id"]
+            previous_seq = self.stats["last_seq"]
+            if previous_boot is not None and record.get("boot_id") != previous_boot:
+                self.stats["boot_changes"] += 1
+            elif previous_seq is not None:
+                seq = record.get("seq")
+                if isinstance(seq, int) and (seq <= previous_seq or seq > previous_seq + 1):
+                    self.stats["sequence_gaps"] += 1
+            self.stats["last_boot_id"] = record.get("boot_id")
+            self.stats["last_seq"] = record.get("seq")
 
-    def _broadcast(self, event: dict[str, Any]) -> None:
-        for subscriber in tuple(self.subscribers):
-            try:
-                subscriber.put_nowait(event)
-            except asyncio.QueueFull:
-                try:
-                    subscriber.get_nowait()
-                    subscriber.put_nowait(event)
-                except (asyncio.QueueEmpty, asyncio.QueueFull):
-                    pass
-
-    def add_subscriber(self) -> asyncio.Queue[dict[str, Any]]:
-        subscriber: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=32)
-        with self.subscribers_lock:
-            self.subscribers.add(subscriber)
-        return subscriber
-
-    def remove_subscriber(self, subscriber: asyncio.Queue[dict[str, Any]]) -> None:
-        with self.subscribers_lock:
-            self.subscribers.discard(subscriber)
+    def stats_snapshot(self) -> dict[str, Any]:
+        with self.stats_lock:
+            return dict(self.stats)
 
     def latest_snapshot(self) -> dict[str, Any]:
         with self.latest_lock:
@@ -165,10 +164,6 @@ class MqttBridge:
             }, datetime.now(timezone.utc)))
         except queue.Full:
             logger.error("Influx write queue full; command request %s was not persisted", command_id)
-        self._publish_event({"type": "command", "data": {
-            "device_id": self.settings.device_id, "command_id": command_id,
-            "requested_state": state, "state": "pending",
-        }})
         try:
             ack = await asyncio.wait_for(future, timeout=self.settings.command_ack_timeout_seconds)
             return {"command_id": command_id, "requested_state": state,

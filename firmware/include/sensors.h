@@ -18,6 +18,7 @@ typedef struct {
     int32_t temperature_c_x10;
     int32_t humidity_pct_x10;
     int32_t light_lux_x10;
+    uint16_t light_raw;
     uint16_t proximity;
     int16_t accel_raw[3];
     int16_t gyro_raw[3];

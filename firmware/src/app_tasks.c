@@ -73,21 +73,12 @@ static void publish_ack(const char *command_id, bool accepted,
 {
     if (command_id == NULL || command_id[0] == '\0') return;
     char payload[224];
-    if (reason != NULL) {
-        (void)snprintf(payload, sizeof(payload),
-                       "{\"device_id\":\"%s\",\"command_id\":\"%s\","
-                       "\"accepted\":%s,\"actual_state\":\"%s\",\"reason\":\"%s\"}",
-                       LABSENTINEL_DEVICE, command_id,
-                       accepted ? "true" : "false", indicator_name(state), reason);
-    } else {
-        (void)snprintf(payload, sizeof(payload),
-                       "{\"device_id\":\"%s\",\"command_id\":\"%s\","
-                       "\"accepted\":%s,\"actual_state\":\"%s\"}",
-                       LABSENTINEL_DEVICE, command_id,
-                       accepted ? "true" : "false", indicator_name(state));
+    const int length = ack_format_json(payload, sizeof(payload), LABSENTINEL_DEVICE,
+                                       command_id, accepted, indicator_name(state), reason);
+    if (length > 0) {
+        (void)mqtt_client_publish_topic_ex(MQTT_TOPIC_ACK, payload, (size_t)length,
+                                           true, false);
     }
-    (void)mqtt_client_publish_topic_ex(MQTT_TOPIC_ACK, payload, strlen(payload),
-                                       true, false);
 }
 
 static void on_mqtt_command(const char *payload, size_t length)
@@ -124,8 +115,8 @@ static void environment_task(void *argument)
     (void)argument;
     TickType_t wake = xTaskGetTickCount();
     uint32_t sequence = 0U;
-    EnvironmentSample sample = {0};
     for (;;) {
+        EnvironmentSample sample = {0};
         sample.sample_sequence = sequence++;
         sample.uptime_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
         const bool environment_ok = sensor_port_read_environment(&sample);
@@ -191,49 +182,77 @@ static void control_task(void *argument)
     }
 }
 
+static const char *status_fault_code(void)
+{
+#ifdef RT_SPARK_HARDWARE_UNVERIFIED
+    /* The pin map and onboard modules are not yet validated on this revision. */
+    return "hardware_unverified";
+#else
+    return diagnostics.sensor_faults > 0U ? "sensor_fault" : NULL;
+#endif
+}
+
 static void publish_status(void)
 {
     char payload[224];
-    (void)snprintf(payload, sizeof(payload),
-                   "{\"device_id\":\"%s\",\"state\":\"online\","
-                   "\"wifi_connected\":true,\"mqtt_connected\":true,"
-                   "\"actual_output\":\"%s\"}",
-                   LABSENTINEL_DEVICE, indicator_name(actual_indicator));
-    (void)mqtt_client_publish_topic_ex(MQTT_TOPIC_STATUS, payload, strlen(payload),
-                                       true, true);
+    const int length = status_format_json(payload, sizeof(payload), LABSENTINEL_DEVICE,
+                                          "online", true, true,
+                                          indicator_name(actual_indicator),
+                                          status_fault_code());
+    if (length > 0) {
+        (void)mqtt_client_publish_topic_ex(MQTT_TOPIC_STATUS, payload, (size_t)length,
+                                           true, true);
+    }
 }
 
 static void publish_telemetry(uint32_t *sequence, TickType_t now)
 {
     EnvironmentSample environment = {0};
     MotionSample motion = {0};
-    (void)xQueuePeek(latest_environment, &environment, 0U);
-    (void)xQueuePeek(latest_motion, &motion, 0U);
+    const bool have_environment = xQueuePeek(latest_environment, &environment, 0U) == pdPASS;
+    const bool have_motion = xQueuePeek(latest_motion, &motion, 0U) == pdPASS;
 
-    char payload[640];
-    const int length = snprintf(
-        payload, sizeof(payload),
-        "{\"device_id\":\"%s\",\"boot_id\":\"%s-boot\",\"seq\":%lu,"
-        "\"uptime_ms\":%lu,\"temperature_c\":%.2f,\"humidity_pct\":%.2f,"
-        "\"light_raw\":%u,\"light_lux\":%.2f,\"proximity_raw\":%u,"
-        "\"accel_x_g\":%.3f,\"accel_y_g\":%.3f,\"accel_z_g\":%.3f,"
-        "\"gyro_x_dps\":%.2f,\"gyro_y_dps\":%.2f,\"gyro_z_dps\":%.2f,"
-        "\"pitch_deg\":%.2f,\"roll_deg\":%.2f,\"motion_event\":%s,"
-        "\"actual_output\":\"%s\"}",
-        LABSENTINEL_DEVICE, LABSENTINEL_DEVICE, (unsigned long)(*sequence)++,
-        (unsigned long)(now * portTICK_PERIOD_MS),
-        environment.temperature_c, environment.humidity_pct,
-        environment.light_raw, (float)environment.light_raw / 10.0f,
-        environment.proximity_raw,
-        motion.accel_x_g, motion.accel_y_g, motion.accel_z_g,
-        motion.gyro_x_dps, motion.gyro_y_dps, motion.gyro_z_dps,
-        motion.pitch_deg, motion.roll_deg,
-        motion.motion_event ? "true" : "false",
-        indicator_name(actual_indicator));
+    TelemetryData data = {
+        .device_id = LABSENTINEL_DEVICE,
+        .boot_id = boot_id_get(),
+        .seq = (*sequence)++,
+        .uptime_ms = (uint32_t)(now * portTICK_PERIOD_MS),
+        .actual_output = indicator_name(actual_indicator),
+#ifdef LABSENTINEL_LUX_VERIFIED
+        .publish_lux = true,
+#else
+        /* AP3216C ALS lux scaling is unverified on this board revision. */
+        .publish_lux = false,
+#endif
+    };
+    data.environment = (TelemetryEnvironment){
+        .temperature_valid = have_environment && environment.temperature_valid,
+        .humidity_valid = have_environment && environment.humidity_valid,
+        .light_valid = have_environment && environment.light_valid,
+        .proximity_valid = have_environment && environment.proximity_valid,
+        .temperature_c = environment.temperature_c,
+        .humidity_pct = environment.humidity_pct,
+        .light_raw = environment.light_raw,
+        .light_lux = environment.light_lux,
+        .proximity_raw = environment.proximity_raw,
+    };
+    data.motion = (TelemetryMotion){
+        .valid = have_motion && motion.valid,
+        .accel_x_g = motion.accel_x_g,
+        .accel_y_g = motion.accel_y_g,
+        .accel_z_g = motion.accel_z_g,
+        .gyro_x_dps = motion.gyro_x_dps,
+        .gyro_y_dps = motion.gyro_y_dps,
+        .gyro_z_dps = motion.gyro_z_dps,
+        .pitch_deg = motion.pitch_deg,
+        .roll_deg = motion.roll_deg,
+        .motion_event = motion.motion_event,
+    };
 
-    if (length > 0 && (size_t)length < sizeof(payload)) {
-        (void)mqtt_client_publish_topic(MQTT_TOPIC_TELEMETRY, payload,
-                                        (size_t)length);
+    char payload[768];
+    const int length = telemetry_format_json(payload, sizeof(payload), &data);
+    if (length > 0) {
+        (void)mqtt_client_publish_topic(MQTT_TOPIC_TELEMETRY, payload, (size_t)length);
     }
 }
 
@@ -242,6 +261,7 @@ static void communication_task(void *argument)
     (void)argument;
     bool was_connected = false;
     TickType_t last_telemetry = 0U;
+    TickType_t last_status = 0U;
     TickType_t last_join = 0U;
     uint32_t sequence = 0U;
 
@@ -259,8 +279,12 @@ static void communication_task(void *argument)
         mqtt_client_poll();
 
         const bool connected = mqtt_client_connected();
-        if (connected && !was_connected) {
+        const TickType_t now = xTaskGetTickCount();
+        if (connected &&
+            (!was_connected || last_status == 0U ||
+             (uint32_t)(now - last_status) >= pdMS_TO_TICKS(30000U))) {
             publish_status();
+            last_status = now;
         }
         was_connected = connected;
 
@@ -269,7 +293,6 @@ static void communication_task(void *argument)
             publish_ack(ack.command_id, ack.accepted, ack.actual_state, NULL);
         }
 
-        const TickType_t now = xTaskGetTickCount();
         if (connected &&
             (last_telemetry == 0U ||
              (uint32_t)(now - last_telemetry) >= pdMS_TO_TICKS(5000U))) {
@@ -286,12 +309,32 @@ static void health_task(void *argument)
 {
     (void)argument;
     TickType_t wake = xTaskGetTickCount();
+    uint32_t seconds = 0U;
     for (;;) {
         diagnostics.minimum_free_heap = xPortGetMinimumEverFreeHeapSize();
         diagnostics.motion_stack_words = uxTaskGetStackHighWaterMark(motion_handle);
         diagnostics.environment_stack_words = uxTaskGetStackHighWaterMark(environment_handle);
         diagnostics.control_stack_words = uxTaskGetStackHighWaterMark(control_handle);
         diagnostics.communication_stack_words = uxTaskGetStackHighWaterMark(communication_handle);
+        seconds++;
+#if LABSENTINEL_CONSOLE_UART
+        if ((seconds % 60U) == 0U) {
+            printf("[health] t=%lus boot=%s heap=%lu hb=%lu/%lu/%lu/%lu faults=%lu reject=%lu "
+                   "stacks=%u/%u/%u/%u\r\n",
+                   (unsigned long)seconds, boot_id_get(),
+                   (unsigned long)diagnostics.minimum_free_heap,
+                   (unsigned long)diagnostics.motion_heartbeats,
+                   (unsigned long)diagnostics.environment_heartbeats,
+                   (unsigned long)diagnostics.control_heartbeats,
+                   (unsigned long)diagnostics.communication_heartbeats,
+                   (unsigned long)diagnostics.sensor_faults,
+                   (unsigned long)diagnostics.command_rejections,
+                   (unsigned)diagnostics.motion_stack_words,
+                   (unsigned)diagnostics.environment_stack_words,
+                   (unsigned)diagnostics.control_stack_words,
+                   (unsigned)diagnostics.communication_stack_words);
+        }
+#endif
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(1000U));
     }
 }
@@ -312,6 +355,8 @@ void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
 
 void labsentinel_tasks_start(void)
 {
+    diag_init();
+    boot_id_init(LABSENTINEL_DEVICE);
     sensor_port_init();
     control_port_init();
 

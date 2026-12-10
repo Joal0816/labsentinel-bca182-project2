@@ -1,17 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import hmac
-import json
 import logging
-import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect, status
-from fastapi.responses import StreamingResponse
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from influxdb_client import InfluxDBClient
 
@@ -40,7 +36,7 @@ async def lifespan(app: FastAPI):
     global influx, bridge
     influx = InfluxDBClient(url=settings.influx_url, token=settings.influx_token, org=settings.influx_org)
     bridge = MqttBridge(settings, influx)
-    bridge.start(asyncio.get_running_loop())
+    bridge.start()
     yield
     if bridge:
         bridge.stop()
@@ -49,6 +45,16 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="LabSentinel Gateway", version="0.1.0", lifespan=lifespan)
+
+
+def is_stale(snapshot: dict) -> bool:
+    last_received = snapshot.get("last_received_at")
+    if not last_received:
+        return True
+    try:
+        return (datetime.now(timezone.utc) - datetime.fromisoformat(last_received)).total_seconds() > 15
+    except ValueError:
+        return True
 
 
 @app.get("/healthz")
@@ -62,24 +68,18 @@ def summary(_: Annotated[str, Depends(require_operator)]):
     if bridge is None:
         raise HTTPException(503, "Gateway is starting")
     snapshot = bridge.latest_snapshot()
-    last_received = snapshot.get("last_received_at")
-    stale = True
-    if last_received:
-        try:
-            stale = (datetime.now(timezone.utc) - datetime.fromisoformat(last_received)).total_seconds() > 15
-        except ValueError:
-            stale = True
-    return {"mode": "actual", "mqtt_connected": bridge.connected.is_set(), "stale": stale,
-            "last_received_at": last_received, "device": snapshot}
+    return {"mode": "actual", "mqtt_connected": bridge.connected.is_set(), "stale": is_stale(snapshot),
+            "last_received_at": snapshot.get("last_received_at"), "device": snapshot,
+            "counters": bridge.stats_snapshot()}
 
 
 @app.get("/api/history")
 async def history(window: str = "6h", _: str = Depends(require_operator)):
-    if influx is None:
-        raise HTTPException(503, "InfluxDB is not available")
     durations = {"1h": "1h", "6h": "6h", "24h": "24h", "7d": "7d"}
     if window not in durations:
         raise HTTPException(422, "window must be one of 1h, 6h, 24h, or 7d")
+    if influx is None:
+        raise HTTPException(503, "InfluxDB is not available")
     query = f'''from(bucket: "{settings.influx_bucket}")
   |> range(start: -{durations[window]})
   |> filter(fn: (r) => r._measurement == "lab_equipment" and r.device_id == "{settings.device_id}")
@@ -108,29 +108,10 @@ async def history(window: str = "6h", _: str = Depends(require_operator)):
 async def command_indicator(body: IndicatorCommand, _: Annotated[str, Depends(require_operator)]):
     if bridge is None or not bridge.connected.is_set():
         raise HTTPException(503, "Device command channel is unavailable")
+    snapshot = bridge.latest_snapshot()
+    if snapshot.get("state") == "offline" or is_stale(snapshot):
+        raise HTTPException(409, "Device is offline or has not reported recently")
     result = await bridge.publish_indicator(body.state)
     return CommandResult(**result)
-
-
-@app.get("/api/stream")
-async def stream(request: Request, _: Annotated[str, Depends(require_operator)]):
-    if bridge is None:
-        raise HTTPException(503, "Gateway is starting")
-    subscriber = bridge.add_subscriber()
-
-    async def events():
-        try:
-            yield "event: ready\ndata: {}\n\n"
-            while not await request.is_disconnected():
-                try:
-                    event = await asyncio.wait_for(subscriber.get(), timeout=15)
-                    yield f"event: {event.get('type', 'update')}\ndata: {json.dumps(event, separators=(',', ':'))}\n\n"
-                except asyncio.TimeoutError:
-                    yield ": keepalive\n\n"
-        finally:
-            bridge.remove_subscriber(subscriber)
-
-    return StreamingResponse(events(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 

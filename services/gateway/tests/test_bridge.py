@@ -126,3 +126,55 @@ def test_valid_telemetry_updates_snapshot_and_queue():
     assert bridge.latest["temperature_c"] == 24.5
     assert bridge.latest["last_received_at"]
     assert bridge.write_queue.qsize() == 1
+
+
+def telemetry_message(bridge, *, seq, boot_id="boot-a"):
+    payload = json.dumps({
+        "device_id": "rt-spark-01", "boot_id": boot_id, "seq": seq,
+        "uptime_ms": seq * 5000, "temperature_c": 24.5, "actual_output": "OFF",
+    }).encode()
+    bridge._on_message(None, None, SimpleNamespace(
+        topic="bca182/group-01/rt-spark-01/telemetry", payload=payload))
+
+
+def test_telemetry_gap_and_boot_counters():
+    bridge = make_bridge()
+    telemetry_message(bridge, seq=1)
+    telemetry_message(bridge, seq=2)
+    assert bridge.stats_snapshot()["sequence_gaps"] == 0
+
+    telemetry_message(bridge, seq=5)
+    assert bridge.stats_snapshot()["sequence_gaps"] == 1
+
+    telemetry_message(bridge, seq=1, boot_id="boot-b")
+    stats = bridge.stats_snapshot()
+    assert stats["boot_changes"] == 1
+    assert stats["telemetry_received"] == 4
+    assert stats["last_boot_id"] == "boot-b"
+
+
+def test_rejected_payloads_are_counted():
+    bridge = make_bridge()
+    bridge._on_message(None, None, SimpleNamespace(
+        topic="bca182/group-01/rt-spark-01/telemetry",
+        payload=b'{"device_id":"rt-spark-01","seq":1}'))
+    assert bridge.stats_snapshot()["rejected_payloads"] == 1
+    assert bridge.stats_snapshot()["telemetry_received"] == 0
+
+
+def test_status_without_fault_code_clears_previous_fault():
+    bridge = make_bridge()
+    with_fault = json.dumps({
+        "device_id": "rt-spark-01", "state": "online", "actual_output": "OFF",
+        "fault_code": "hardware_unverified",
+    }).encode()
+    bridge._on_message(None, None, SimpleNamespace(
+        topic="bca182/group-01/rt-spark-01/status", payload=with_fault))
+    assert bridge.latest["fault_code"] == "hardware_unverified"
+
+    recovered = json.dumps({
+        "device_id": "rt-spark-01", "state": "online", "actual_output": "OFF",
+    }).encode()
+    bridge._on_message(None, None, SimpleNamespace(
+        topic="bca182/group-01/rt-spark-01/status", payload=recovered))
+    assert "fault_code" not in bridge.latest

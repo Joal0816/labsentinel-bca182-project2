@@ -71,6 +71,7 @@ Synchronization:
 - `control_queue` (depth 8) carries parsed remote commands from the MQTT callback to the control task.
 - `ack_queue` (depth 8) carries accepted/rejected command results from the control task to the communications task.
 - `latest_environment` and `latest_motion` are depth-1 overwrite queues, so telemetry always reads the newest sample without blocking sensor acquisition.
+- Task stacks are 384 words (motion, environment, control), 768 words (communications), and 256 words (health); creation is checked with `configASSERT`.
 - A FreeRTOS mutex serializes access to the shared soft-I2C buses.
 - Sensor reads use bounded mutex timeouts; network faults never block the sensor or control tasks.
 - The communications task retries Wi-Fi join and MQTT connection without reflashing.
@@ -90,7 +91,8 @@ Topic root: `bca182/<group_id>/<device_id>`.
 
 Implementation details:
 
-- Telemetry is published every 5 s at QoS 0.
+- Telemetry is published every 5 s at QoS 0. A sensor field that was not read successfully is sent as JSON `null`; the gateway stores no point for it.
+- Status is published on connect and every 30 s, retained, with an optional `fault_code` (`hardware_unverified` while the compile profile is unverified).
 - Commands are subscribed at QoS 1.
 - Acknowledgements are published at QoS 1.
 - Online status is QoS 1 and retained.
@@ -102,12 +104,16 @@ Implementation details:
 Example telemetry:
 
 ```json
-{"device_id":"rt-spark-01","boot_id":"rt-spark-01-boot","seq":42,"uptime_ms":210000,"temperature_c":24.80,"humidity_pct":51.20,"light_raw":320,"light_lux":32.00,"proximity_raw":7,"accel_x_g":0.012,"accel_y_g":-0.004,"accel_z_g":0.998,"gyro_x_dps":0.15,"gyro_y_dps":-0.08,"gyro_z_dps":0.03,"pitch_deg":-0.69,"roll_deg":-0.23,"motion_event":false,"actual_output":"OFF"}
+{"device_id":"rt-spark-01","boot_id":"rt-spark-01-1a2b3c4d","seq":42,"uptime_ms":210000,"temperature_c":24.80,"humidity_pct":51.20,"light_raw":320,"light_lux":null,"proximity_raw":7,"accel_x_g":0.012,"accel_y_g":-0.004,"accel_z_g":0.998,"gyro_x_dps":0.15,"gyro_y_dps":-0.08,"gyro_z_dps":0.03,"pitch_deg":-0.69,"roll_deg":-0.23,"motion_event":false,"actual_output":"OFF"}
 ```
+
+`boot_id` is regenerated from the STM32 RNG on each boot. `light_lux` stays `null` until the AP3216C conversion is checked against a reference and `LABSENTINEL_LUX_VERIFIED` is defined; `light_raw` is the unrounded ALS count.
 
 ## 6. InfluxDB and Grafana
 
-The gateway validates each MQTT payload with the Pydantic models in `services/gateway/app/schemas.py` and writes timestamped records through its worker queue. The gateway assigns receipt time; the device also supplies monotonic uptime and sequence numbers so gaps can be detected.
+The gateway validates each MQTT payload with the Pydantic models in `services/gateway/app/schemas.py` and writes timestamped records through its worker queue. The gateway assigns receipt time; the device supplies a per-boot `boot_id`, monotonic uptime, and sequence numbers, and the gateway counts boot changes, sequence gaps, and rejected payloads (`/api/summary` → `counters`).
+
+The provisioned Grafana dashboard defines `$bucket` (constant `lab_sentinel`) and `$device` (query over the `device_id` tag) rather than relying on environment variables inside dashboard JSON. It includes temperature/humidity, light/proximity, orientation, motion events, device state, commanded-versus-actual output, a last-telemetry table, and a temperature threshold.
 
 Dashboard requirements:
 
@@ -116,6 +122,23 @@ Dashboard requirements:
 - acceleration/orientation metric and motion events;
 - current connectivity, last received time, and commanded versus actual output;
 - selectable time range and at least one threshold/event indicator.
+
+| Measured signal | Source | Sampling | InfluxDB field |
+|---|---|---|---|
+| Ambient temperature | AHT10 | 2 s | `temperature_c` |
+| Relative humidity | AHT10 | 2 s | `humidity_pct` |
+| Ambient light (raw ALS counts) | AP3216C | 2 s | `light_raw` |
+| Light in lux (withheld until calibrated) | AP3216C | 2 s | `light_lux` |
+| Proximity count | AP3216C | 2 s | `proximity_raw` |
+| Acceleration X/Y/Z (g) | ICM20608 | 50 Hz read, latest sample at publish | `accel_x_g`, `accel_y_g`, `accel_z_g` |
+| Angular rate X/Y/Z (deg/s) | ICM20608 | 50 Hz read | `gyro_x_dps`, `gyro_y_dps`, `gyro_z_dps` |
+| Pitch/roll (deg) | ICM20608 | 50 Hz read | `pitch_deg`, `roll_deg` |
+| Motion event | ICM20608 threshold | 50 Hz derived | `motion_event` |
+| Indicator output | Control task | 5 s telemetry, 30 s status | `actual_output` |
+| Connectivity/fault state | Communications task | connect and 30 s | `state`, `wifi_connected`, `mqtt_connected`, `fault_code` |
+| Command request and acknowledgment | Gateway/control task | per command | `requested_state`, `accepted`, `actual_state`, `command_id` |
+
+The InfluxDB point timestamp is the gateway's UTC receive time; the firmware also sends `boot_id`, `uptime_ms`, and `seq`, which are stored to detect resets and gaps. Sensor values sampled at 50 Hz are not logged at 50 Hz: telemetry publishes the newest motion sample every 5 s.
 
 The frontend supports demo mode with clearly labelled fixtures and actual mode that reads the gateway. Public deployment contains demo mode only.
 
@@ -130,19 +153,21 @@ The frontend supports demo mode with clearly labelled fixtures and actual mode t
 7. The communications task publishes the ack at QoS 1.
 8. The local button toggles the same actual state; the next telemetry/status message reports it.
 
-Default startup state is OFF. The output is a low-voltage onboard LED, not an external power load.
+Local button input and remote commands have equal priority: the most recent request wins. Button presses are debounced for 30 ms. A repeated command ID acknowledges the current actual state without toggling twice. Default startup state is OFF. The output is a low-voltage onboard LED, not an external power load.
 
 ## 8. Verification performed
 
 | Check | Command | Result |
 |---|---|---|
-| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass on 2026-12-09; RAM 60,252 / 131,072 B, flash 68,608 / 1,048,576 B (`evidence/firmware-build.txt`) |
-| Fresh-clone build without local secrets | rename `secrets.h`, run `pio run` | Pass via `secrets.example.h` fallback (`evidence/firmware-build-no-secrets.txt`) |
-| Host logic checks | `CC="zig cc" sh tools/run_host_tests.sh` | Pass on 2026-12-09 (`evidence/host-tests.txt`) |
-| Gateway schema and bridge tests | `pytest -q` in `services/gateway` | 10 passed on 2026-12-09 (`evidence/gateway-tests.txt`) |
-| Frontend builds | `npm run build` and `npm run build:actual` in `frontend` | Pass on 2026-12-09 (`evidence/frontend-build.txt`, `evidence/frontend-build-actual.txt`) |
-| Operator UI states | Browser verification at 1440 px and 390 px | Demo labels and simulated acknowledgment pass; wrong password rejected; actual mode showed offline/stale with unavailable values and disabled controls; keyboard, touch-target, and reduced-motion checks pass (`evidence/2026-12-09_operator-ui_*.png`) |
-| Float formatting link | `arm-none-eabi-nm firmware.elf \| grep _printf_float` | `_printf_float` present (`evidence/firmware-symbols.txt`) |
+| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass on 2026-12-10; RAM 60,316 / 131,072 B, flash 70,512 / 1,048,576 B (`evidence/firmware-build.txt`) |
+| Fresh-clone build without local secrets | rename `secrets.h`, run `pio run` | Pass on 2026-12-10 via `secrets.example.h` fallback (`evidence/firmware-build-no-secrets.txt`) |
+| Host logic checks | `CC="zig cc" sh tools/run_host_tests.sh` | Pass on 2026-12-10; includes payload nulls and boot-ID formatting (`evidence/host-tests.txt`) |
+| Firmware payload contract | `python tools/check_payload_schema.py --cc "zig cc"` | Pass on 2026-12-10; firmware JSON validates against the gateway schemas (`evidence/payload-schema.txt`) |
+| Gateway schema, bridge, and API tests | `pytest -q` in `services/gateway` | 28 passed on 2026-12-10 (`evidence/gateway-tests.txt`) |
+| Simulator contract | `python tools/simulate_device.py --dry-run` plus gateway tests | Pass on 2026-12-10 (`evidence/simulator-dry-run.txt`) |
+| Frontend builds | `npm run build` and `npm run build:actual` in `frontend` | Pass on 2026-12-10 (`evidence/frontend-build.txt`) |
+| Operator UI states | Browser verification at 1365 px and 390 px | Demo labels, fixture proximity/tilt, and simulated acknowledgment pass; wrong gateway password rejected; actual mode showed offline/stale values and disabled controls; 390 px layout had no horizontal overflow (`evidence/2026-12-10_operator-ui_*.png`). Keyboard, touch-target, and reduced-motion checks were recorded on 2026-12-09. |
+| Float formatting link | `arm-none-eabi-nm firmware.elf \| grep -E ' _printf_float\| _write$'` | `_printf_float` and the newlib `_write` stub are linked; without a configured console the stub discards output (`evidence/firmware-symbols.txt`) |
 
 ### Hardware verification pending
 
@@ -165,25 +190,34 @@ The verification matrix in `docs/VERIFICATION.md` is the authoritative pending/r
 - The board manifest is explicitly compile-only (`rtspark_f407zg_unverified`); upload/debug configuration is not validated.
 - LCD, LED matrix, RGB/IR, RTC, SPI Flash, and microSD integration were not attempted. They require board-specific drivers and are documented as exclusions rather than claimed features.
 - The public dashboard is demo-only. Actual mode is local and requires the gateway, broker, InfluxDB, Grafana, and the physical board.
+- Serial diagnostics are compiled but disabled until `LABSENTINEL_CONSOLE_UART` names a verified debug UART; with no console configured, newlib discards `printf` output.
+- AP3216C `light_lux` is withheld (`null`) until the conversion is calibrated; `light_raw` is reported instead.
+- `tools/simulate_device.py` exercises the software path with synthetic contract messages. Those values are not hardware evidence and are never written to the public demo.
 
 ## 10. Reproduction
 
 ```sh
+# Local secrets and broker password file
+sh tools/bootstrap_local.sh
+# edit .env (GROUP_ID, DEVICE_ID) and firmware/include/secrets.h
+
 # Firmware
-cd labsentinel-bca182-project2
-cp firmware/include/secrets.example.h firmware/include/secrets.h
-# fill Wi-Fi, broker, group, and device values
 pio run -e rt_spark_f407zg_compile_only
 
-# Host and gateway checks
-sh tools/run_host_tests.sh
-cd services/gateway
-python -m pytest -q
+# Host and contract checks
+CC="zig cc" sh tools/run_host_tests.sh
+python tools/check_payload_schema.py --cc "zig cc"
+cd services/gateway && python -m pytest -q
 
 # Frontend
 cd ../../frontend
 npm ci
 npm run build
+npm run build:actual
+
+# Local stack (requires Docker)
+docker compose up --build -d
+python tools/simulate_device.py --period 5
 ```
 
 Do not upload or publish until the board revision, pin map, clock, linker configuration, and recovery path are verified.

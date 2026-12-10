@@ -18,4 +18,15 @@
 #define MQTT_TOPIC_COMMAND   "bca182/" LABSENTINEL_GROUP "/" LABSENTINEL_DEVICE "/cmd/indicator"
 #define MQTT_TOPIC_ACK       "bca182/" LABSENTINEL_GROUP "/" LABSENTINEL_DEVICE "/ack"
 
+/* Serial diagnostics. Set to the verified debug UART instance (USART1..6);
+ * 0 disables the console. The default alternate-function pin for each
+ * instance is documented in diag.h and must be confirmed on the board. */
+#define LABSENTINEL_CONSOLE_UART 0
+#define LABSENTINEL_CONSOLE_BAUD 115200
+
+/* Define only after the AP3216C lux scaling has been checked against a
+ * reference meter. Until then telemetry reports raw ALS counts and
+ * light_lux is null. */
+/* #define LABSENTINEL_LUX_VERIFIED 1 */
+
 #endif

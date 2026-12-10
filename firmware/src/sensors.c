@@ -187,6 +187,7 @@ static bool ap3216c_read(SensorSnapshot *snapshot)
 
     /* Default ALS range is 0.35 lux/count. Proximity uses the low 4 bits
      * of the first byte and the low 6 bits of the second byte. */
+    snapshot->light_raw = raw_light;
     snapshot->light_lux_x10 =
         round_nearest((int32_t)raw_light * 35, 10);
     snapshot->proximity = (uint16_t)((raw_ps & 0x000FU) |

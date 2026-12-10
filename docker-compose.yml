@@ -52,6 +52,11 @@ services:
         condition: service_healthy
     expose:
       - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   frontend:
     build: ./frontend
@@ -60,7 +65,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
-      - gateway
+      gateway:
+        condition: service_healthy
 
   grafana:
     image: grafana/grafana:13.3.0

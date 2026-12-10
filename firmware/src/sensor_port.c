@@ -22,8 +22,9 @@ bool sensor_port_read_environment(EnvironmentSample *sample)
 
     sample->temperature_c = (float)snapshot.temperature_c_x10 / 10.0f;
     sample->humidity_pct = (float)snapshot.humidity_pct_x10 / 10.0f;
-    sample->environment_valid = snapshot.temperature_valid || snapshot.humidity_valid;
-    return sample->environment_valid;
+    sample->temperature_valid = snapshot.temperature_valid;
+    sample->humidity_valid = snapshot.humidity_valid;
+    return sample->temperature_valid || sample->humidity_valid;
 }
 
 bool sensor_port_read_optical(EnvironmentSample *sample)
@@ -32,10 +33,12 @@ bool sensor_port_read_optical(EnvironmentSample *sample)
     SensorSnapshot snapshot;
     if (!sensors_read_optical(&snapshot)) return false;
 
-    sample->light_raw = (uint16_t)(snapshot.light_lux_x10 > 0 ? snapshot.light_lux_x10 : 0);
+    sample->light_raw = snapshot.light_raw;
+    sample->light_lux = (float)snapshot.light_lux_x10 / 10.0f;
     sample->proximity_raw = snapshot.proximity;
-    sample->optical_valid = snapshot.light_valid || snapshot.proximity_valid;
-    return sample->optical_valid;
+    sample->light_valid = snapshot.light_valid;
+    sample->proximity_valid = snapshot.proximity_valid;
+    return sample->light_valid || sample->proximity_valid;
 }
 
 bool sensor_port_read_motion(MotionSample *sample)

@@ -8,11 +8,14 @@ typedef struct {
     float temperature_c;
     float humidity_pct;
     uint16_t light_raw;
+    float light_lux;
     uint16_t proximity_raw;
     uint32_t sample_sequence;
     uint32_t uptime_ms;
-    bool environment_valid;
-    bool optical_valid;
+    bool temperature_valid;
+    bool humidity_valid;
+    bool light_valid;
+    bool proximity_valid;
 } EnvironmentSample;
 
 typedef struct {
