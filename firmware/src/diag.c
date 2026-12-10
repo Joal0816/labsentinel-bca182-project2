@@ -47,7 +47,9 @@
 #define DIAG_CLOCK_ENABLE() do { __HAL_RCC_USART6_CLK_ENABLE(); __HAL_RCC_GPIOC_CLK_ENABLE(); } while (0)
 #endif
 
+#if LABSENTINEL_CONSOLE_UART >= 1 && LABSENTINEL_CONSOLE_UART <= 6
 static UART_HandleTypeDef s_console;
+#endif
 
 void diag_init(void)
 {

@@ -1,7 +1,9 @@
 #include "app_tasks.h"
 
 #include "FreeRTOS.h"
+#include "boot_id.h"
 #include "control_logic.h"
+#include "diag.h"
 #include "mqtt_client.h"
 #include "queue.h"
 #include "rw007.h"
@@ -13,6 +15,7 @@
 #include "semphr.h"
 #include "sensor_port.h"
 #include "stm32f4xx_hal.h"
+#include "telemetry_format.h"
 #include "task.h"
 
 #include <stdio.h>
@@ -121,8 +124,6 @@ static void environment_task(void *argument)
         sample.uptime_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
         const bool environment_ok = sensor_port_read_environment(&sample);
         const bool optical_ok = sensor_port_read_optical(&sample);
-        sample.environment_valid = environment_ok;
-        sample.optical_valid = optical_ok;
         if (environment_ok || optical_ok) {
             (void)xQueueOverwrite(latest_environment, &sample);
         } else {
