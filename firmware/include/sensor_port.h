@@ -28,6 +28,7 @@ typedef struct {
     float pitch_deg;
     float roll_deg;
     float dynamic_accel_rms_g;
+    uint32_t uptime_ms;
     bool valid;
     bool motion_event;
 } MotionSample;

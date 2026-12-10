@@ -159,7 +159,7 @@ Local button input and remote commands have equal priority: the most recent requ
 
 | Check | Command | Result |
 |---|---|---|
-| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass on 2026-12-10; RAM 60,316 / 131,072 B, flash 70,512 / 1,048,576 B (`evidence/firmware-build.txt`) |
+| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass on 2026-12-10; RAM 60,316 / 131,072 B, flash 70,616 / 1,048,576 B (`evidence/firmware-build.txt`) |
 | Fresh-clone build without local secrets | rename `secrets.h`, run `pio run` | Pass on 2026-12-10 via `secrets.example.h` fallback (`evidence/firmware-build-no-secrets.txt`) |
 | Host logic checks | `CC="zig cc" sh tools/run_host_tests.sh` | Pass on 2026-12-10; includes payload nulls and boot-ID formatting (`evidence/host-tests.txt`) |
 | Firmware payload contract | `python tools/check_payload_schema.py --cc "zig cc"` | Pass on 2026-12-10; firmware JSON validates against the gateway schemas (`evidence/payload-schema.txt`) |

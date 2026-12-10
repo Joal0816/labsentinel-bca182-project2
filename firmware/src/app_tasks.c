@@ -104,8 +104,13 @@ static void motion_task(void *argument)
     MotionSample sample = {0};
     for (;;) {
         if (sensor_port_read_motion(&sample) && sample.valid) {
+            sample.uptime_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
             (void)xQueueOverwrite(latest_motion, &sample);
         } else {
+            /* Never leave an old sample looking current after a failed read. */
+            MotionSample invalid = {0};
+            invalid.uptime_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+            (void)xQueueOverwrite(latest_motion, &invalid);
             diagnostics.sensor_faults++;
         }
         diagnostics.motion_heartbeats++;
@@ -127,6 +132,11 @@ static void environment_task(void *argument)
         if (environment_ok || optical_ok) {
             (void)xQueueOverwrite(latest_environment, &sample);
         } else {
+            /* Replace the last good sample so telemetry reports nulls, not stale data. */
+            EnvironmentSample invalid = {0};
+            invalid.sample_sequence = sample.sample_sequence;
+            invalid.uptime_ms = sample.uptime_ms;
+            (void)xQueueOverwrite(latest_environment, &invalid);
             diagnostics.sensor_faults++;
         }
         diagnostics.environment_heartbeats++;
@@ -212,6 +222,11 @@ static void publish_telemetry(uint32_t *sequence, TickType_t now)
     MotionSample motion = {0};
     const bool have_environment = xQueuePeek(latest_environment, &environment, 0U) == pdPASS;
     const bool have_motion = xQueuePeek(latest_motion, &motion, 0U) == pdPASS;
+    const uint32_t now_ms = (uint32_t)(now * portTICK_PERIOD_MS);
+    const bool environment_fresh =
+        have_environment && (uint32_t)(now_ms - environment.uptime_ms) <= 5000U;
+    const bool motion_fresh =
+        have_motion && motion.valid && (uint32_t)(now_ms - motion.uptime_ms) <= 1000U;
 
     TelemetryData data = {
         .device_id = LABSENTINEL_DEVICE,
@@ -227,10 +242,10 @@ static void publish_telemetry(uint32_t *sequence, TickType_t now)
 #endif
     };
     data.environment = (TelemetryEnvironment){
-        .temperature_valid = have_environment && environment.temperature_valid,
-        .humidity_valid = have_environment && environment.humidity_valid,
-        .light_valid = have_environment && environment.light_valid,
-        .proximity_valid = have_environment && environment.proximity_valid,
+        .temperature_valid = environment_fresh && environment.temperature_valid,
+        .humidity_valid = environment_fresh && environment.humidity_valid,
+        .light_valid = environment_fresh && environment.light_valid,
+        .proximity_valid = environment_fresh && environment.proximity_valid,
         .temperature_c = environment.temperature_c,
         .humidity_pct = environment.humidity_pct,
         .light_raw = environment.light_raw,
@@ -238,7 +253,7 @@ static void publish_telemetry(uint32_t *sequence, TickType_t now)
         .proximity_raw = environment.proximity_raw,
     };
     data.motion = (TelemetryMotion){
-        .valid = have_motion && motion.valid,
+        .valid = motion_fresh,
         .accel_x_g = motion.accel_x_g,
         .accel_y_g = motion.accel_y_g,
         .accel_z_g = motion.accel_z_g,

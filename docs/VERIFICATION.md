@@ -4,7 +4,7 @@ Record observed results and evidence links only after the test is performed. Hos
 
 | Test | Expected behavior | Observed behavior | Result / evidence |
 |---|---|---|---|
-| PlatformIO build | STM32Cube firmware compiles for the documented MCU profile | `pio run -e rt_spark_f407zg_compile_only` succeeded on 2026-12-10; RAM 60,316 / 131,072 bytes, flash 70,512 / 1,048,576 bytes | Pass (compile-only; `evidence/firmware-build.txt`) |
+| PlatformIO build | STM32Cube firmware compiles for the documented MCU profile | `pio run -e rt_spark_f407zg_compile_only` succeeded on 2026-12-10; RAM 60,316 / 131,072 bytes, flash 70,616 / 1,048,576 bytes | Pass (compile-only; `evidence/firmware-build.txt`) |
 | Fresh-checkout build | Firmware builds without the ignored local `secrets.h` | `pio run` with `secrets.h` renamed succeeded on 2026-12-10; fallback used `secrets.example.h` | Pass (`evidence/firmware-build-no-secrets.txt`) |
 | Float formatting link | Float printf support is linked | `arm-none-eabi-nm` found `_printf_float` and the newlib `_write` stub in `firmware.elf` on 2026-12-10 | Pass (`evidence/firmware-symbols.txt`) |
 | Host logic tests | Command parser rejects invalid/extra fields; duplicate and local toggle behavior; motion threshold and wraparound; payload nulls, boot ID format | `CC="zig cc" sh tools/run_host_tests.sh` on 2026-12-10: `Host logic checks passed.` | Pass (`evidence/host-tests.txt`) |
