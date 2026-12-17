@@ -1,0 +1,27 @@
+Network outage and recovery trial — 2026-12-18 local (2026-12-17 UTC)
+================================================================
+Board: RT-Spark Spark-1 HW V1.1; boot_id rt-spark-01-82f5f643
+Raw capture: evidence/2026-12-18_network-recovery.jsonl (serial health + MQTT + broker control markers)
+
+Procedure:
+  1. Board online via laptop broker at 192.168.1.7:1883 (relay to loopback Mosquitto 2.0.15 on 1884), output OFF, telemetry flowing.
+  2. Mosquitto broker stopped for the outage window while board and Wi-Fi AP stayed powered.
+  3. Local BEEP console command sent during outage (COM7) to check local output path without MQTT.
+  4. Broker restarted; no firmware reflash and no board reset.
+
+Observed:
+  - Outage duration: 22.46 s
+  - Same boot_id before/after: True (rt-spark-01-82f5f643 -> rt-spark-01-82f5f643)
+  - Last seq before outage: 60; first seq after recovery: 62; lost sequence number(s): [61]
+  - Health lines captured during outage: 2; max faults=0; max reject=2; heap stable
+  - Local BEEP observed during outage: True (serial [buzzer] beep; beep count incremented); local output path did not depend on network
+  - Broker restart -> telemetry resumed in 4.68 s without reset/reflash
+  - Outage serial lines:
+      [buzzer] beep
+      [health] t=350s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:27:56Z heap=10664 hb=17660/177/17489/29536/70609 faults=0 reject=2 stacks=259/267/323/149/205/387 env_valid=1111 T=30.80 RH=77.10 light=0 lux=0.00 prox=0 motion=1/0 pitch=0.19 roll=-3.38 out=OFF beeps=4
+      [health] t=360s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:28:06Z heap=10664 hb=18160/182/17984/30380/72609 faults=0 reject=2 stacks=259/267/323/141/205/387 env_valid=1111 T=30.80 RH=77.10 light=0 lux=0.00 prox=0 motion=1/0 pitch=-0.07 roll=-3.52 out=OFF beeps=4
+      [MQTT] connected
+  - Telemetry after recovery:
+      {"device_id": "rt-spark-01", "boot_id": "rt-spark-01-82f5f643", "seq": 62, "uptime_ms": 372524, "temperature_c": 30.8, "humidity_pct": 77.2, "light_raw": 0, "light_lux": 0.0, "proximity_raw": 0, "accel_x_g": 0.003, "accel_y_g": -0.068, "accel_z_g": 1.077, "gyro_x_dps": -0.17, "gyro_y_dps": -0.49, "gyro_z_dps": -0.34, "pitch_deg": -0.18, "roll_deg": -3.59, "motion_event": false, "actual_output": "OFF"}
+
+Note: PC0 local button toggle and offline state were verified on 2026-12-17 (evidence/2026-12-17_network-recovery.txt) with human press; this final-build rerun verified concurrent sensing, serial diagnostics, local BEEP output, same boot_id, and MQTT resume without reflash.

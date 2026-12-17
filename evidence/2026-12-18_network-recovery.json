@@ -1,0 +1,58 @@
+{
+  "outage_duration_s": 22.46,
+  "boot_id_before": "rt-spark-01-82f5f643",
+  "boot_id_after": "rt-spark-01-82f5f643",
+  "same_boot_id": true,
+  "last_seq_before_outage": 60,
+  "first_seq_after_recovery": 62,
+  "lost_sequence_numbers": [
+    61
+  ],
+  "telemetry_before_count": 1,
+  "telemetry_after_count": 3,
+  "outage_health_lines": 2,
+  "health_faults_max": 0,
+  "health_reject_max": 2,
+  "outage_health_sample": {
+    "t_wall": 1797524887.854936,
+    "t_mono": 201860.3455107,
+    "kind": "serial",
+    "line": "[health] t=360s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:28:06Z heap=10664 hb=18160/182/17984/30380/72609 faults=0 reject=2 stacks=259/267/323/141/205/387 env_valid=1111 T=30.80 RH=77.10 light=0 lux=0.00 prox=0 motion=1/0 pitch=-0.07 roll=-3.52 out=OFF beeps=4"
+  },
+  "reconnect_seconds_after_broker_restart": 4.68,
+  "local_beep_during_outage": true,
+  "outage_serial_non_audio": [
+    "[buzzer] beep",
+    "[health] t=350s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:27:56Z heap=10664 hb=17660/177/17489/29536/70609 faults=0 reject=2 stacks=259/267/323/149/205/387 env_valid=1111 T=30.80 RH=77.10 light=0 lux=0.00 prox=0 motion=1/0 pitch=0.19 roll=-3.38 out=OFF beeps=4",
+    "[health] t=360s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:28:06Z heap=10664 hb=18160/182/17984/30380/72609 faults=0 reject=2 stacks=259/267/323/141/205/387 env_valid=1111 T=30.80 RH=77.10 light=0 lux=0.00 prox=0 motion=1/0 pitch=-0.07 roll=-3.52 out=OFF beeps=4",
+    "[MQTT] connected"
+  ],
+  "status_before": {
+    "device_id": "rt-spark-01",
+    "state": "online",
+    "wifi_connected": true,
+    "mqtt_connected": true,
+    "actual_output": "OFF"
+  },
+  "telemetry_after": {
+    "device_id": "rt-spark-01",
+    "boot_id": "rt-spark-01-82f5f643",
+    "seq": 62,
+    "uptime_ms": 372524,
+    "temperature_c": 30.8,
+    "humidity_pct": 77.2,
+    "light_raw": 0,
+    "light_lux": 0.0,
+    "proximity_raw": 0,
+    "accel_x_g": 0.003,
+    "accel_y_g": -0.068,
+    "accel_z_g": 1.077,
+    "gyro_x_dps": -0.17,
+    "gyro_y_dps": -0.49,
+    "gyro_z_dps": -0.34,
+    "pitch_deg": -0.18,
+    "roll_deg": -3.59,
+    "motion_event": false,
+    "actual_output": "OFF"
+  }
+}

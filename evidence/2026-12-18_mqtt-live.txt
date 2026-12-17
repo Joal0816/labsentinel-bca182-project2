@@ -1,0 +1,10 @@
+MQTT live samples from physical board — final 30-minute soak (2026-12-18 local / 2026-12-17 UTC)
+========================================================================================
+Board: RT-Spark Spark-1 HW V1.1; broker: authenticated Mosquitto 2.0.15 + repository ACL; topic root bca182/group-01/rt-spark-01
+Telemetry samples observed: 368; status samples: 62; ack samples during soak: 0
+STATUS first: {"device_id":"rt-spark-01","state":"online","wifi_connected":true,"mqtt_connected":true,"actual_output":"OFF"}
+STATUS last: {"device_id":"rt-spark-01","state":"online","wifi_connected":true,"mqtt_connected":true,"actual_output":"OFF"}
+TELEMETRY first: {"device_id":"rt-spark-01","boot_id":"rt-spark-01-82f5f643","seq":104,"uptime_ms":607815,"temperature_c":30.6,"humidity_pct":78.7,"light_raw":0,"light_lux":0.0,"proximity_raw":6,"accel_x_g":-0.003,"accel_y_g":-0.067,"accel_z_g":1.078,"gyro_x_dps":-0.17,"gyro_y_dps":-0.56,"gyro_z_dps":0.9,"pitch_deg":0.18,"roll_deg":-3.57,"motion_event":false,"actual_output":"OFF"}
+TELEMETRY middle: {"device_id":"rt-spark-01","boot_id":"rt-spark-01-82f5f643","seq":288,"uptime_ms":1528764,"temperature_c":30.5,"humidity_pct":79.6,"light_raw":0,"light_lux":0.0,"proximity_raw":6,"accel_x_g":-0.005,"accel_y_g":-0.063,"accel_z_g":1.083,"gyro_x_dps":-0.05,"gyro_y_dps":-0.29,"gyro_z_dps":-0.21,"pitch_deg":0.26,"roll_deg":-3.36,"motion_event":false,"actual_output":"OFF"}
+TELEMETRY last: {"device_id":"rt-spark-01","boot_id":"rt-spark-01-82f5f643","seq":471,"uptime_ms":2444726,"temperature_c":30.5,"humidity_pct":78.0,"light_raw":0,"light_lux":0.0,"proximity_raw":0,"accel_x_g":-0.007,"accel_y_g":0.008,"accel_z_g":1.076,"gyro_x_dps":-0.13,"gyro_y_dps":-0.47,"gyro_z_dps":-0.23,"pitch_deg":0.36,"roll_deg":0.44,"motion_event":false,"actual_output":"OFF"}
+Note: light_lux is calibrated and present; final bench ambient produced raw 0 / 0.0 lux; nonzero calibration check is in evidence/2026-12-17_lux-calibration.txt.

@@ -1,0 +1,1 @@
+Firmware payload schema checks passed.

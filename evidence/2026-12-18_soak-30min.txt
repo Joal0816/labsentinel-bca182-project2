@@ -1,0 +1,38 @@
+30-minute continuity soak — final build 2026-12-18 local (2026-12-17 UTC)
+============================================================================
+Board: RT-Spark Spark-1 STM32F407ZGT6 HW V1.1; boot_id rt-spark-01-82f5f643
+Firmware: current main tree with ignored local secrets.h (broker host 192.168.1.7); uploaded/verified final build
+Link: Wi-Fi RW007 -> authenticated Mosquitto 2.0.15 (repository ACL/password, laptop relay 1883->1884) -> MQTT subscriber; COM7 serial health captured concurrently; gateway -> InfluxDB/Grafana running
+Raw capture: evidence/2026-12-18_soak-30min.jsonl
+Machine summary: evidence/2026-12-18_soak-30min.json
+
+Results:
+  Wall duration            1841.31 s (30 min 41 s)
+  Soak window (UTC)        2026-12-17T16:32:08Z -> 2026-12-17T17:02:50Z
+  Uptime span              1836.91 s (607815 -> 2444726 ms)
+  Expected telemetry       368 (from 5 s cadence over uptime span; 360/30 min nominal)
+  Telemetry received       368 / 368 (match=True)
+  Sequence range           104 .. 471 inclusive
+  Sequence gaps            none
+  Duplicate sequences      0
+  Boot IDs seen            rt-spark-01-82f5f643 (single boot, no resets)
+  Status messages          62 (all online/wifi/mqtt/actual OFF: True)
+  Ack messages             0 (no commands issued during soak)
+  Health lines             184 (~1 per 10 s)
+  Task faults              0 (max throughout; unchanged from pre-soak baseline)
+  Rejected commands        2 (carried from earlier invalid-payload trial on same boot; no new rejects in soak)
+  Minimum free heap        10664 bytes constant
+  Stack headroom last      259/265/323/141/205/383 words (motion/environment/control/communications/audio/display)
+  Invalid health lines     0 (env_valid=1111 and motion 1/0 in every line)
+  MQTT timeout/error lines none
+
+First health line:
+  [health] t=610s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:32:16Z heap=10664 hb=30660/307/30361/51536/122609 faults=0 reject=2 stacks=259/265/323/141/205/387 env_valid=1111 T=30.60 RH=78.80 light=0 lux=0.00 prox=2 motion=1/0 pitch=-1.24 roll=-4.44 out=OFF beeps=4
+Last health line:
+  [health] t=2440s boot=rt-spark-01-82f5f643 rtc=2026-12-17T17:02:46Z heap=10664 hb=122160/1222/120946/206498/488609 faults=0 reject=2 stacks=259/265/323/141/205/383 env_valid=1111 T=30.50 RH=78.00 light=0 lux=0.00 prox=15 motion=1/0 pitch=0.49 roll=0.49 out=OFF beeps=4
+
+Gateway counters after the soak (clean gateway started before soak; includes 6 telemetry messages between soak end and snapshot):
+  {"telemetry_received": 374, "sequence_gaps": 0, "boot_changes": 0, "rejected_payloads": 0, "last_seq": 475, "last_boot_id": "rt-spark-01-82f5f643"}
+  last_received_at=2026-12-17T17:03:09.299017+00:00 mqtt_connected=True stale=False
+
+Note: the logger process wrote the complete 1841.31 s raw capture and then exited nonzero only while formatting its summary timestamp; the summary above was computed from the completed raw JSONL capture without altering observed data.

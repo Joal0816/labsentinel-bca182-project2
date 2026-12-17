@@ -1,0 +1,44 @@
+Command response, duplicate, invalid and unauthorized trials — 2026-12-18 local (2026-12-17 UTC)
+==========================================================================
+Board: RT-Spark Spark-1 HW V1.1; boot_id rt-spark-01-82f5f643; final firmware with local broker host 192.168.1.7
+Link: authenticated Mosquitto 2.0.15 (repository ACL/password file) on 127.0.0.1:1884; COM7 serial health captured concurrently.
+Machine record: evidence/2026-12-18_command-trials.json
+
+Ten command-response trials (QoS 1 command; ack timestamp - publish timestamp):
+  trial 01 ON  latency 0.083 s  ack accepted=true actual_state=ON command_id=final2-01
+  trial 02 OFF latency 0.093 s  ack accepted=true actual_state=OFF command_id=final2-02
+  trial 03 ON  latency 0.085 s  ack accepted=true actual_state=ON command_id=final2-03
+  trial 04 OFF latency 0.074 s  ack accepted=true actual_state=OFF command_id=final2-04
+  trial 05 ON  latency 0.084 s  ack accepted=true actual_state=ON command_id=final2-05
+  trial 06 OFF latency 0.075 s  ack accepted=true actual_state=OFF command_id=final2-06
+  trial 07 ON  latency 0.078 s  ack accepted=true actual_state=ON command_id=final2-07
+  trial 08 OFF latency 0.080 s  ack accepted=true actual_state=OFF command_id=final2-08
+  trial 09 ON  latency 0.075 s  ack accepted=true actual_state=ON command_id=final2-09
+  trial 10 OFF latency 0.124 s  ack accepted=true actual_state=OFF command_id=final2-10
+  Result: 10/10 accepted with matching actual state.
+  Latency min 0.074 s, median 0.0814 s, max 0.124 s
+  Targets: median < 1 s and max < 2 s -> pass.
+
+Duplicate command ID:
+  Re-sent command_id final2-10 requesting ON while actual state was OFF.
+  Ack: {"device_id": "rt-spark-01", "command_id": "final2-10", "accepted": true, "actual_state": "OFF"} latency 0.090 s.
+  Idempotent result (no toggle): True.
+  Fresh command final2-11 ON: ack accepted=True actual_state=ON latency 0.112 s
+  Fresh command final2-12 OFF: ack accepted=True actual_state=OFF latency 0.149 s
+
+Invalid payloads published on command topic:
+  {"command_id": "bad-final-1", "command": "TOGGLE"}
+  {"command_id": "bad-final-2", "command": "ON", "extra": 1}
+  Acks for invalid ids: []
+  Serial health: reject 0 -> 2, out=OFF, faults=0
+  Observed health line: [health] t=210s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:25:36Z heap=10664 hb=10660/107/10559/17687/42609 faults=0 reject=2 stacks=259/267/323/191/205/387 env_valid=1111 T=31.10 RH=76.30 light=0 lux=0.00 prox=0 motion=1/0 pitch=-0.07 roll=-3.35 out=OFF beeps=1
+  Invalid commands changed state: False; result ok=True
+
+Unauthorized / rejected access:
+  Unauthenticated MQTT CONNECT: {"rc": 5} (expected refusal, rc 5 Not authorized)
+  Device-role client attempt to publish cmd/indicator: {"connect_rc": 0, "publish_rc": 0, "acks_for_authz_bad": [], "disconnect": {"rc": 0}}
+    No acknowledgement published; output remained OFF; broker ACL rejected/ignored command.
+  Gateway API wrong operator password: HTTP 401 {"detail":"Operator sign-in required"} (ok=True)
+
+Gateway summary immediately after trials:
+  {"actual_output": "OFF", "mqtt_connected": true, "stale": false, "seq": 41, "counters": {"telemetry_received": 76, "sequence_gaps": 0, "boot_changes": 1, "rejected_payloads": 0, "last_seq": 41, "last_boot_id": "rt-spark-01-82f5f643"}, "last_received_at": "2026-12-17T16:25:36.289223+00:00"}

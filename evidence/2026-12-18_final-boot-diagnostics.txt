@@ -1,0 +1,37 @@
+Final-build upload and boot diagnostics — 2026-12-18 local (2026-12-17 UTC)
+========================================================================
+Target: RT-Spark Spark-1 HW V1.1 (STM32F407ZGT6), ST-Link VCP COM7 115200 8N1
+Firmware: current main tree with ignored local secrets.h (broker host 192.168.1.7, laptop)
+Upload record: evidence/2026-12-18_firmware-upload.txt (OpenOCD programming/verify OK, verified final upload)
+
+[health] t=170s boot=rt-spark-01-8ba93f39 rtc=2026-12-17T16:21:57Z heap=10664 hb=8660/87/8572/14323/34609 faults=0 reject=0 stacks=259/267/323/191/217/387 env_valid=1111 T=31.50 RH=75.60 light=0 lux=0.00 prox=7 motion=1/0 pitch=-0.05 roll=-3.62 out=OFF beeps=1
+rtc: LSE ready (2026-12-17T16:22:02Z)
+storage: W25Q64 8MB JEDEC=EF4017
+storage: boot#20 slot=19 previous=rt-spark-01-8ba93f39
+storage: TF card detect=absent
+storage: TF card init failed (err=0x00000004)
+buzzer: PB0 self-test
+console: TIME <epoch>, TIME?, BEEP
+i2c PF1/PF0 found: 0x10 0x1E 0x68
+i2c PE0/PE1 found: 0x38
+aht10: normal command not acknowledged
+aht10: configured=0 measured=1
+icm20608: WHO_AM_I=0xAF
+icm20608: PWR1=0x00 ACCEL_CFG1=0x00
+sensors: aht10=1/1 ap3216c=1/1 icm20608=1/1 (found/ready)
+es8388: configured=1
+[WIFI] RW007 ready
+[WIFI] joined PLDT_2.4GHZ (attempt 1)
+[WIFI] connect event=1
+[WIFI] promisc result=0
+[WIFI] mac=FC:58:4A:A6:E5:06
+[WIFI] DHCP started err=0
+display: ST7789 240x240 ready
+[WIFI] ip=192.168.1.6
+[MQTT] connected
+[health] t=10s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:22:16Z heap=10664 hb=660/7/652/759/2609 faults=0 reject=0 stacks=259/267/323/199/217/406 env_valid=1111 T=31.60 RH=75.90 light=0 lux=0.00 prox=6 motion=1/0 pitch=-0.14 roll=-3.42 out=OFF beeps=1
+[health] t=20s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:22:26Z heap=10664 hb=1160/12/1147/1607/4609 faults=0 reject=0 stacks=259/267/323/199/217/406 env_valid=1111 T=31.60 RH=75.90 light=0 lux=0.00 prox=2 motion=1/0 pitch=-0.08 roll=-3.59 out=OFF beeps=1
+--- representative audio capture lines ---
+audio: halves=10598 half_us=15701 rms=33 peak=126 freq=437 max_rms=87 max_peak=1389 errors=0
+audio: 16 kHz PCM16 capture started; connect a mic to CN3
+--- end boot capture ---

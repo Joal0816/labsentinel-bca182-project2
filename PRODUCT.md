@@ -24,7 +24,7 @@ The STM32 board remains responsible for sensing and physical control. The local 
 
 ## Operating Context
 
-The system is evaluated on a local workstation and the assigned RT-Spark Spark-1 board (STM32F407ZGT6, HW V1.1), which was connected and verified on 2026-12-17. The production web build may run in a clearly labeled demo mode; the local actual-data mode must never replace missing sensor values with generated readings.
+The system is evaluated on a local workstation/laptop and the assigned RT-Spark Spark-1 board (STM32F407ZGT6, HW V1.1), verified on 2026-12-17 and re-verified as a final build on 2026-12-18 local / 2026-12-17 UTC. The production web build may run in a clearly labeled demo mode; the local actual-data mode must never replace missing sensor values with generated readings.
 
 ## Capabilities and Constraints
 
@@ -41,7 +41,7 @@ Use the working name LabSentinel. The dashboard should feel clear and lively, wi
 
 ## Evidence on Hand
 
-The Project 2 PDF is the authoritative assignment. The actual RT-Spark Spark-1 HW V1.1 board was available on 2026-12-17; front/back photographs, the verified pin map, live sensor/command logs, UI and Grafana screenshots and the verification matrix are in `docs/HARDWARE_INVENTORY.md`, `docs/VERIFICATION.md`, and `evidence/2026-12-17_*`.
+The Project 2 PDF is the authoritative assignment. The actual RT-Spark Spark-1 HW V1.1 board was available on 2026-12-17 and re-verified on 2026-12-18; front/back photographs, the complete verified inventory (including documented exclusions), live sensor/command logs, UI and Grafana screenshots, final-build 30-minute soak and the verification matrix are in `docs/HARDWARE_INVENTORY.md`, `docs/VERIFICATION.md`, and `evidence/2026-12-17_*` / `evidence/2026-12-18_*`; dependencies are in `docs/ATTRIBUTION.md`.
 
 ## Product Principles
 

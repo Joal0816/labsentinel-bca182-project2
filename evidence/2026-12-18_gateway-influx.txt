@@ -1,0 +1,82 @@
+Gateway / InfluxDB live verification — final build 2026-12-18 local (2026-12-17 UTC)
+======================================================================================
+time_now_utc=2026-12-17T17:03:25.645227+00:00
+Board: RT-Spark Spark-1 HW V1.1, COM7; firmware final main tree; ignored local broker host 192.168.1.7
+Bench: laptop Mosquitto 2.0.15 (repository ACL/password) + InfluxDB 2.7.12 + Grafana 13.3.0 + repository gateway/UI
+GET /healthz 200 {"ok":true,"mqtt_connected":true,"timestamp":"2026-12-17T17:03:25.663430+00:00"}
+GET /api/summary 200
+{
+  "mode": "actual",
+  "mqtt_connected": true,
+  "stale": false,
+  "last_received_at": "2026-12-17T17:03:24.309622+00:00",
+  "device": {
+    "state": "online",
+    "actual_output": "OFF",
+    "device_id": "rt-spark-01",
+    "wifi_connected": true,
+    "mqtt_connected": true,
+    "last_received_at": "2026-12-17T17:03:24.309622+00:00",
+    "boot_id": "rt-spark-01-82f5f643",
+    "seq": 478,
+    "uptime_ms": 2479768,
+    "temperature_c": 30.4,
+    "humidity_pct": 78.1,
+    "light_raw": 0,
+    "light_lux": 0.0,
+    "proximity_raw": 2,
+    "accel_x_g": -0.01,
+    "accel_y_g": 0.006,
+    "accel_z_g": 1.077,
+    "gyro_x_dps": 0.05,
+    "gyro_y_dps": -0.42,
+    "gyro_z_dps": -0.26,
+    "pitch_deg": 0.55,
+    "roll_deg": 0.32,
+    "motion_event": false
+  },
+  "counters": {
+    "telemetry_received": 377,
+    "sequence_gaps": 0,
+    "boot_changes": 0,
+    "rejected_payloads": 0,
+    "last_seq": 478,
+    "last_boot_id": "rt-spark-01-82f5f643"
+  }
+}
+GET /api/history?window=1h status=200 points=251
+last_history_point={"_time":"2026-12-17T17:03:25.699972+00:00","temperature_c":30.4,"humidity_pct":78.1,"light_raw":0,"light_lux":0.0,"proximity_raw":2,"pitch_deg":0.55,"roll_deg":0.32,"motion_event":false,"actual_output":"OFF"}
+first_history_point={"_time":"2026-12-17T16:19:20+00:00","temperature_c":31.5,"humidity_pct":76.1,"light_raw":0,"light_lux":0.0,"proximity_raw":12,"pitch_deg":0.09,"roll_deg":-3.49,"motion_event":false,"actual_output":"OFF"}
+
+InfluxDB Flux field counts (last 2h):
+,result,table,_value,_field
+,_result,0,498,accel_x_g
+,_result,1,498,accel_y_g
+,_result,2,498,accel_z_g
+,_result,3,17,accepted
+,_result,4,583,actual_output
+,_result,5,17,actual_state
+,_result,6,498,boot_id
+,_result,7,21,command_id
+,_result,8,498,gyro_x_dps
+,_result,9,498,gyro_y_dps
+,_result,10,498,gyro_z_dps
+,_result,11,498,humidity_pct
+,_result,12,498,light_lux
+,_result,13,498,light_raw
+,_result,14,498,motion_event
+,_result,15,86,mqtt_connected
+,_result,16,498,pitch_deg
+,_result,17,498,proximity_raw
+,_result,18,604,record_type
+,_result,19,4,requested_state
+,_result,20,498,roll_deg
+,_result,21,498,seq
+,_result,22,86,state
+,_result,23,498,temperature_c
+,_result,24,498,uptime_ms
+,_result,25,86,wifi_connected
+
+InfluxDB light_lux rows (last 24h): count=498
+first_lux=,_result,0,2026-12-16T17:03:25.9200275Z,2026-12-17T17:03:25.9200275Z,2026-12-17T16:19:12.468Z,0,light_lux,lab_equipment,rt-spark-01,group-01
+last_lux=,_result,0,2026-12-16T17:03:25.9200275Z,2026-12-17T17:03:25.9200275Z,2026-12-17T17:03:24.309Z,0,light_lux,lab_equipment,rt-spark-01,group-01

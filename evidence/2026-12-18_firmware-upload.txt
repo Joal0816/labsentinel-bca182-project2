@@ -1,0 +1,48 @@
+Processing rt_spark_f407zg_compile_only (platform: ststm32@20.0.0; board: rtspark_f407zg_unverified; framework: stm32cube)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/ststm32/rtspark_f407zg_unverified.html
+PLATFORM: ST STM32 (20.0.0) > RT-Spark STM32F407ZG Spark-1 profile
+HARDWARE: STM32F407ZGT6 16MHz, 128KB RAM, 1MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, jlink, stlink)
+PACKAGES: 
+ - framework-stm32cubef4 @ 1.28.3 
+ - tool-dfuutil @ 1.11.0 
+ - tool-dfuutil-arduino @ 1.11.0 
+ - tool-ldscripts-ststm32 @ 0.3.0 
+ - tool-openocd @ 3.1200.7 (12.0) 
+ - tool-stm32duino @ 1.0.2 
+ - tool-stm32flash @ 0.7.0 
+ - toolchain-gccarmnoneeabi @ 1.70201.0 (7.2.1)
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 0 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Checking size .pio\build\rt_spark_f407zg_compile_only\firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [=====     ]  50.5% (used 66240 bytes from 131072 bytes)
+Flash: [=         ]  12.4% (used 129656 bytes from 1048576 bytes)
+Configuring upload protocol...
+AVAILABLE: cmsis-dap, jlink, stlink
+CURRENT: upload_protocol = stlink
+Uploading .pio\build\rt_spark_f407zg_compile_only\firmware.elf
+xPack Open On-Chip Debugger 0.12.0+dev-02228-ge5888bda3-dirty (2025-10-04-22:44)
+Licensed under GNU GPL v2
+For bug reports, read
+	http://openocd.org/doc/doxygen/bugs.html
+[stm32f4x.cpu] halted due to debug-request, current mode: Thread 
+xPSR: 0x01000000 pc: 0x08015a88 msp: 0x20020000
+** Programming Started **
+** Programming Finished **
+** Verify Started **
+** Verified OK **
+** Resetting Target **
+shutdown command invoked
+========================= [SUCCESS] Took 9.43 seconds =========================
+
+Environment                   Status    Duration
+----------------------------  --------  ------------
+rt_spark_f407zg_compile_only  SUCCESS   00:00:09.430
+========================= 1 succeeded in 00:00:09.430 =========================

@@ -1,0 +1,2 @@
+08012710 W _printf_float
+0800e240 T _write

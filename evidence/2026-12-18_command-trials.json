@@ -1,0 +1,247 @@
+{
+  "started_utc": "2026-12-17T16:25:26Z",
+  "trials": [
+    {
+      "command_id": "final2-01",
+      "command": "ON",
+      "latency_s": 0.0829,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-01",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "command_id": "final2-02",
+      "command": "OFF",
+      "latency_s": 0.0934,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-02",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    },
+    {
+      "command_id": "final2-03",
+      "command": "ON",
+      "latency_s": 0.0852,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-03",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "command_id": "final2-04",
+      "command": "OFF",
+      "latency_s": 0.074,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-04",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    },
+    {
+      "command_id": "final2-05",
+      "command": "ON",
+      "latency_s": 0.0841,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-05",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "command_id": "final2-06",
+      "command": "OFF",
+      "latency_s": 0.075,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-06",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    },
+    {
+      "command_id": "final2-07",
+      "command": "ON",
+      "latency_s": 0.0779,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-07",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "command_id": "final2-08",
+      "command": "OFF",
+      "latency_s": 0.0799,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-08",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    },
+    {
+      "command_id": "final2-09",
+      "command": "ON",
+      "latency_s": 0.0753,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-09",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "command_id": "final2-10",
+      "command": "OFF",
+      "latency_s": 0.1245,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-10",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    }
+  ],
+  "duplicate": {
+    "command_id": "final2-10",
+    "resent_command": "ON",
+    "latency_s": 0.0897,
+    "ack": {
+      "device_id": "rt-spark-01",
+      "command_id": "final2-10",
+      "accepted": true,
+      "actual_state": "OFF"
+    },
+    "idempotent_no_toggle": true
+  },
+  "invalid": {
+    "payloads": [
+      {
+        "command_id": "bad-final-1",
+        "command": "TOGGLE"
+      },
+      {
+        "command_id": "bad-final-2",
+        "command": "ON",
+        "extra": 1
+      }
+    ],
+    "acks_for_invalid_ids": [],
+    "reject_before": 0,
+    "reject_after": 2,
+    "out_after": "OFF",
+    "health_line": "[health] t=210s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:25:36Z heap=10664 hb=10660/107/10559/17687/42609 faults=0 reject=2 stacks=259/267/323/191/205/387 env_valid=1111 T=31.10 RH=76.30 light=0 lux=0.00 prox=0 motion=1/0 pitch=-0.07 roll=-3.35 out=OFF beeps=1",
+    "ok": true
+  },
+  "unauthorized": {
+    "unauthenticated_mqtt": {
+      "rc": 5
+    },
+    "device_acl_publish_cmd": {
+      "connect_rc": 0,
+      "publish_rc": 0,
+      "acks_for_authz_bad": [],
+      "disconnect": {
+        "rc": 0
+      }
+    },
+    "gateway_wrong_password": {
+      "status": 401,
+      "body": "{\"detail\":\"Operator sign-in required\"}",
+      "ok": true
+    }
+  },
+  "device_before": {
+    "boot_id": "rt-spark-01-82f5f643",
+    "seq": 39,
+    "actual_output": "OFF",
+    "status": {
+      "device_id": "rt-spark-01",
+      "state": "online",
+      "wifi_connected": true,
+      "mqtt_connected": true,
+      "actual_output": "OFF"
+    }
+  },
+  "latency_summary": {
+    "count": 10,
+    "min_s": 0.074,
+    "median_s": 0.0814,
+    "max_s": 0.1245,
+    "accepted": 10
+  },
+  "post_duplicate_commands": [
+    {
+      "command_id": "final2-11",
+      "command": "ON",
+      "latency_s": 0.1115,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-11",
+        "accepted": true,
+        "actual_state": "ON"
+      }
+    },
+    {
+      "command_id": "final2-12",
+      "command": "OFF",
+      "latency_s": 0.1491,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final2-12",
+        "accepted": true,
+        "actual_state": "OFF"
+      }
+    }
+  ],
+  "gateway_summary_after": {
+    "actual_output": "OFF",
+    "mqtt_connected": true,
+    "stale": false,
+    "seq": 41,
+    "counters": {
+      "telemetry_received": 76,
+      "sequence_gaps": 0,
+      "boot_changes": 1,
+      "rejected_payloads": 0,
+      "last_seq": 41,
+      "last_boot_id": "rt-spark-01-82f5f643"
+    },
+    "last_received_at": "2026-12-17T16:25:36.289223+00:00"
+  },
+  "serial_non_audio": [
+    {
+      "t": 1797524725.798493,
+      "line": "halves=1523 half_us=15701 rms=31 peak=125 freq=audio: halves=12692 half_us=15701 rms=32 peak=126 freq=312 max_rms=202 max_peak=1277 errors=0"
+    },
+    {
+      "t": 1797524727.9143753,
+      "line": "[health] t=200s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:25:26Z heap=10664 hb=10160/102/10060/16852/40609 faults=0 reject=0 stacks=259/267/323/191/205/387 env_valid=1111 T=31.10 RH=76.20 light=0 lux=0.00 prox=14 motion=1/0 pitch=-0.01 roll=-3.37 out=OFF beeps=1"
+    },
+    {
+      "t": 1797524737.9299035,
+      "line": "[health] t=210s boot=rt-spark-01-82f5f643 rtc=2026-12-17T16:25:36Z heap=10664 hb=10660/107/10559/17687/42609 faults=0 reject=2 stacks=259/267/323/191/205/387 env_valid=1111 T=31.10 RH=76.30 light=0 lux=0.00 prox=0 motion=1/0 pitch=-0.07 roll=-3.35 out=OFF beeps=1"
+    }
+  ],
+  "finished_utc": "2026-12-17T16:25:40Z"
+}

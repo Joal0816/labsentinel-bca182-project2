@@ -1,0 +1,5 @@
+Final RTC/buzzer console check — 2026-12-17T16:27:06Z
+[rtc] 2026-12-17T16:27:06Z (valid)
+[rtc] set 2026-12-17T16:27:07Z
+[rtc] 2026-12-17T16:27:07Z (valid)
+[buzzer] beep
