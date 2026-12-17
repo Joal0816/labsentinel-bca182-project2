@@ -2,7 +2,7 @@
 
 **Course:** BCA182 Embedded Systems Programming  
 **Project:** Project 2 — RT-Spark (Spark-1) STM32F407ZGT6  
-**Status:** Software path implemented and verified on the physical RT-Spark Spark-1 HW V1.1 board on 2026-12-17 (live sensors, Wi-Fi/MQTT, authenticated gateway/InfluxDB/Grafana, operator UI, command/ack and continuity tests).
+**Status:** Software path implemented and verified on the physical RT-Spark Spark-1 HW V1.1 board on 2026-12-17, with optional ST7789 LCD, buzzer, ES8388/I2S3 audio meter, internal LSE RTC and W25Q64 SPI-flash boot log integrated; microSD card read and AP3216C lux reference calibration remain pending.
 
 ## 1. Application problem
 
@@ -51,29 +51,35 @@ The actual RT-Spark Spark-1 board is available (STM32F407ZGT6 package, PCB silks
 | User button | Local indicator toggle | PC0, active-low, pull-up, 30 ms debounce | Verified (two user presses toggled ON/OFF) |
 | User LED | Local/remote indicator | PF11, GPIOF, common-anode active low, open-drain, default OFF | Verified (blue LED ON/OFF) |
 | 19-LED matrix | Local status display | PF2 enable (active low), PA7 data (SK6805 chain) | Verified; colours idle green / ON blue / motion amber / offline red |
-| LCD / RGB / IR / buzzer | Optional feedback | Not driven by this build | Documented limitation |
-| RTC | Optional wall-clock timestamps | Not integrated; uptime/boot sequence used | Documented limitation |
-| SPI Flash / microSD | Optional outage buffering | Not integrated | Documented limitation |
+| ST7789 240x240 LCD | Optional local dashboard | FSMC bank 3: PD14/PD15/PD0/PD1/PE7–PE10 data, PD4/PD5/PG10/PD13 control, PD3 reset, PF9 backlight | Verified: boot `display: ST7789 240x240 ready`; user confirmed temp/humid/light/prox/motion/out/network/mic dashboard readable |
+| Buzzer | Optional local feedback | PB0 active-high, non-blocking beep with deadline polling | Verified: boot self-test, motion edge, serial `BEEP`; microphone captured RMS 2,549/2,567 vs 22–63 baseline |
+| Audio codec | Optional microphone capture/meter | ES8388 I2C2 `0x10`; I2S3 PC7/PA15/PB3/PB5/PB4; DMA1 Streams 0/5 | Verified capture: 16 kHz PCM16, 15,701 µs half period, `errors=0`; LCD/serial RMS/peak/frequency; no cloud upload |
+| Internal RTC | Optional wall-clock timestamps | LSE 32.768 kHz crystal; PC14/PC15; UTC set via USART1 `TIME <epoch>` | Verified: set/read and preserved across MCU reset; UTC clock shown on LCD |
+| SPI Flash | Optional persistent boot log | Detected W25Q64 8 MB, JEDEC `EF4017`, SPI2 PB13/PC2/PC3, CS PB12 (RW007 CS PF10 off during probe) | Verified: boot log append across resets, previous boot ID match; last 4 KiB sector |
+| microSD/TF | Optional storage | SDIO 4-bit PC8–PC12, PD2; card detect PF3 | Pending card: detect=absent, init timeout `err=0x00000004`; read-only block 0 probe implemented |
+| RGB / IR modules | Optional feedback | Not driven by this build | Documented limitation |
 
 ## 4. FreeRTOS design
 
 | Task | Priority | Period / trigger | Responsibility |
 |---|---:|---|---|
-| Motion | 5 | 20 ms (`vTaskDelayUntil`) | Read ICM20608, derive g/dps/pitch/roll, learn level baseline when still, drive motion detector (15 deg / 0.20 g, 200 ms assert / 500 ms clear) |
-| Control | 4 | 20 ms queue wait | Validate commands, drive PF11, debounce PC0 press-edge, publish actual state to ack queue |
+| Motion | 5 | 20 ms (`vTaskDelayUntil`) | Read ICM20608, derive g/dps/pitch/roll, learn level baseline when still, drive motion detector (15 deg / 0.20 g, 200 ms assert / 500 ms clear); PB0 beep on motion rising edge |
+| Control | 4 | 20 ms queue wait | Validate commands, drive PF11, debounce PC0 press-edge, publish actual state to ack queue; poll buzzer deadline |
 | Environment | 3 | 2 s (`vTaskDelayUntil`) | Read AHT10/AHT21 and AP3216C, attach sequence and uptime, overwrite latest environment sample |
+| Audio | 3 | 5 ms poll | ES8388/I2S3 DMA capture; process 15.7 ms PCM half-buffers into RMS/peak/frequency for LCD/serial |
 | Communications | 2 | 10 ms polling | RW007/lwIP/MQTT service, 5 s telemetry, 30 s status, ack, subscribe/command callback, reconnect |
-| Display | 1 | 250 ms (`vTaskDelayUntil`) | Drive the 19-LED matrix status colour from MQTT state, motion event and actual output |
-| Health | 1 | 1 s (print every 10 s with console) | Record heap high-water mark and task stack high-water marks; print live diagnostics |
+| Display | 1 | 250 ms (`vTaskDelayUntil`) | Drive the 19-LED matrix status colour and the ST7789 station dashboard (UTC clock, sensors, motion, output/network, mic) |
+| Health | 1 | 1 s (print every 10 s with console) | Service USART1 RX commands, record heap/task stack marks, print live diagnostics including RTC, audio heartbeats and beep count |
 
 Synchronization:
 
 - `control_queue` (depth 8) carries parsed remote commands from the MQTT callback to the control task.
 - `ack_queue` (depth 8) carries accepted/rejected command results from the control task to the communications task.
 - `latest_environment` and `latest_motion` are depth-1 overwrite queues, so telemetry always reads the newest sample without blocking sensor acquisition.
-- Task stacks are 384 words (motion, environment, control), 2048 words (communications), 640 words (health) and 384 words (display); creation is checked with `configASSERT`. The 2048-word network stack is required by the RW007 `wait_resp`/`fetch_packet` 1608-byte frame buffers; health's float `printf` required the larger health stack.
+- Task stacks are 384 words (motion, environment, control, audio), 2048 words (communications), 640 words (health) and 640 words (display); creation is checked with `configASSERT`. The 2048-word network stack is required by the RW007 `wait_resp`/`fetch_packet` 1608-byte frame buffers; health's float `printf` required the larger health stack, and the display stack covers FSMC init and rendering. Measured stack high-water at 10 s in the optional build was 259/267/323/208/217/408 words (motion/environment/control/communications/audio/display), heap minimum 10,664 B.
 - The HAL tick runs from TIM6 because FreeRTOS owns SysTick (verified on the board).
 - A FreeRTOS mutex serializes access to the shared soft-I2C buses.
+- At boot before the scheduler, internal RTC (LSE), W25Q64 SPI flash boot-log append, TF-card detect/probe, and PB0 self-test run; the ST7789 and ES8388/I2S3 pipeline initialize in tasks.
 - Sensor reads use bounded mutex timeouts; network faults never block the sensor or control tasks; verified during the broker outage.
 - The communications task retries Wi-Fi join and MQTT connection without reflashing; verified reconnect after a broker outage.
 
@@ -158,12 +164,12 @@ Local button input and remote commands have equal priority: the most recent requ
 
 ## 8. Verification performed
 
-All software checks and hardware tests below were rerun or captured on 2026-12-17 on the **RT-Spark Spark-1 HW V1.1** board. Full per-test details and evidence links are in `docs/VERIFICATION.md`.
+All software checks and hardware tests below were rerun or captured on 2026-12-17 on the **RT-Spark Spark-1 HW V1.1** board. Full per-test details and evidence links are in `docs/VERIFICATION.md`. Core soak/MQTT/UI rows were captured before optional modules were added; optional-module rows and the updated build were captured on the optional build.
 
 | Check | Command / condition | Result (2026-12-17) |
 |---|---|---|
-| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass; RAM 60,480 / 131,072 B, flash 75,444 / 1,048,576 B (`evidence/firmware-build.txt`) |
-| Fresh build without local secrets | rename `secrets.h`, run `pio run` | Pass via `secrets.example.h` fallback (`evidence/firmware-build-no-secrets.txt`) |
+| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass; RAM 66,240 / 131,072 B, flash 129,632 / 1,048,576 B (`evidence/firmware-build.txt`) |
+| Fresh build without local secrets | rename `secrets.h`, run `pio run` | Pass via `secrets.example.h` fallback; RAM 66,036 B, flash 127,528 B (`evidence/firmware-build-no-secrets.txt`) |
 | Host logic checks | `CC="zig cc" sh tools/run_host_tests.sh` | Pass (`evidence/host-tests.txt`) |
 | Firmware payload contract | `tools/check_payload_schema.py --cc "zig cc"` | Pass (`evidence/payload-schema.txt`) |
 | Gateway schema, bridge and API tests | `pytest -q` in `services/gateway` | 28 passed (`evidence/gateway-tests.txt`) |
@@ -183,19 +189,24 @@ All software checks and hardware tests below were rerun or captured on 2026-12-1
 | Thirty-minute continuity | Continuous MQTT telemetry + serial health soak | 367/367 expected telemetry over 1,831.1 s uptime span (360 per 30 min) at 5 s cadence; seq 238–604, 0 gaps, 1 boot_id, 62 online statuses, 184 health lines, faults=0, reject=0, heap 13,424 B, no resets/timeouts (`evidence/2026-12-17_soak-30min.txt/.json/.jsonl`) |
 | Operator UI live | Chromium actual mode against local gateway | Gateway connected / all systems reporting / live values; Turn on → “Device acknowledged on · actual state verified.” with ACTUAL STATE ON; Turn off restored OFF (`evidence/2026-12-17_operator-ui_actual-live.png`, `evidence/2026-12-17_operator-ui_actual-ack.png`); earlier demo/offline/responsive/reduced-motion checks remain in `evidence/2026-12-10_*` |
 | CI workflow | GitHub Actions on push of commit `1500437` | Pass, run `50047878169` on 2026-12-17: all six jobs (firmware, host-tests, payload-contract, dashboard, gateway, frontend) passed; only Node 20 deprecation annotations (<https://github.com/Joal0816/labsentinel-bca182-project2/actions/runs/50047878169>) |
+| Optional LCD, buzzer, audio | ST7789 boot/dashboard, `BEEP` command, ES8388/I2S3 meter | `display: ST7789 240x240 ready`; `es8388: configured=1`; 16 kHz DMA halves 15,701 us, errors=0; BEEP x4 → `[buzzer] beep` and audio RMS 2,549/2,567 vs 22–63 baseline; user confirmed LCD values/layout (`evidence/2026-12-17_optional-modules-trial.txt`) |
+| Optional RTC | LSE set/query/persist | `TIME <epoch>` set `2026-12-17T12:48:55Z`, `TIME?` valid; reset boot `rtc: LSE ready (2026-12-17T12:49:03Z)` (`evidence/2026-12-17_optional-modules-trial.txt`) |
+| Optional SPI flash | W25Q64 boot log | Probe `W25Q64 8MB JEDEC=EF4017`; boot#8→boot#9 append with `previous=rt-spark-01-8ba9aa7b` matching boot-8 health boot ID (`evidence/2026-12-17_optional-modules-trial.txt`) |
+| Optional microSD/TF | Card detect/probe/read | No card available: `TF card detect=absent`, `TF card init failed (err=0x00000004)`; read probe pending card |
+| Optional-lux calibration | Reference meter comparison | No reference meter readings; `light_raw` remains live, `light_lux` stays `null`; `LABSENTINEL_LUX_VERIFIED` not defined |
 
 ### Still pending / limits
 
 - **AP3216C `light_lux`:** intentionally `null`; reference-meter calibration is still required before defining `LABSENTINEL_LUX_VERIFIED`. Raw light/proximity counts are reported.
-- **Optional modules:** ST7789 colour LCD, audio/buzzer, RTC, SPI flash and microSD are fitted/documented on Spark-1 but not driven by this build; the 19-LED matrix is driven with status colours.
+- **Optional modules:** ST7789 colour LCD, buzzer, ES8388/I2S3 audio meter, internal LSE RTC and W25Q64 boot log are integrated and verified above. The microSD/TF socket has no card available (detect=absent), so card read remains pending; RGB/IR modules are not driven. The core 30-minute soak/MQTT/UI evidence was captured before these optional modules were added; the optional build was verified through boot, health, RTC, SPI flash, buzzer/audio, LCD and Wi-Fi join.
 - **Bench environment:** Docker was unavailable on the verification workstation; portable Mosquitto/InfluxDB/Grafana copies were run with the repository configuration and a local TCP relay (Windows firewall without elevation). This is recorded in `docs/VERIFICATION.md` and `evidence/README.md`.
 
 ## 9. Limitations and exclusions
 
 - The fitted RT-Spark Spark-1 HW V1.1 board was verified on 2026-12-17 (SWD ID/clock, pin map, upload, sensors, Wi-Fi/MQTT, outputs and reliability). The PlatformIO board/environment identifiers keep their historical `rtspark_f407zg_unverified` / `rt_spark_f407zg_compile_only` names for script compatibility; the inventory records the verified HW V1.1 mapping.
-- The ST7789 colour LCD, RGB/IR modules, buzzer, RTC, SPI flash and microSD are fitted/documented on Spark-1 but are not driven by the Project 2 firmware. The single PF11 indicator LED and the 19-LED status matrix are driven and verified; LED-matrix colours are status-only (no scrolling text/graphics).
+- The ST7789 colour LCD, PB0 buzzer, ES8388/I2S3 audio meter, internal LSE RTC and W25Q64 boot-log storage are driven and verified as above. The 19-LED matrix is driven with status colours (no scrolling text/graphics); RGB/IR modules are not driven. The microSD/TF read probe is present but no card was available; AP3216C lux remains uncalibrated.
 - The public dashboard is demo-only. Actual mode is local and requires the gateway, broker, InfluxDB, Grafana, and the physical board. Docker was not installed on the verification workstation, so portable Mosquitto 2.0.15, InfluxDB 2.7.12 and Grafana 13.3.0 were run with the repository configuration; the Compose files remain the standard reproduction path.
-- Serial diagnostics require `LABSENTINEL_CONSOLE_UART 1` (verified USART1 PA9/PA10 via the ST-Link VCP, 115200 8N1); with `0`, newlib discards `printf` output. Health output is every 10 s and prints floats (`-u _printf_float` linked).
+- Serial diagnostics require `LABSENTINEL_CONSOLE_UART 1` (verified USART1 PA9/PA10 via the ST-Link VCP, 115200 8N1); with `0`, newlib discards `printf` output. Health output is every 10 s and prints floats (`-u _printf_float` linked); USART1 RX accepts `TIME <epoch>`, `TIME?`, and `BEEP`. The RTC is host-set UTC and preserves time across MCU reset while backup power remains; gateway receipt time remains the authoritative telemetry timestamp.
 - AP3216C `light_lux` is withheld (`null`) until the conversion is calibrated against a reference meter; `light_raw` and `proximity_raw` are reported and were exercised with cover/uncover trials. The AHT10/AHT21 trial used breathing as a relative reference, not a calibrated chamber.
 - `tools/simulate_device.py` exercises the software path with synthetic contract messages. Those values are not hardware evidence and are never written to the public demo.
 - The client-facing UI was verified in Chromium on the local gateway; public hosting remains demo-only.
@@ -210,6 +221,9 @@ sh tools/bootstrap_local.sh
 # Firmware
 pio run -e rt_spark_f407zg_compile_only
 pio run -e rt_spark_f407zg_compile_only -t upload   # ST-Link SWD, verified board
+python tools/board_console.py time                  # set RTC from host UTC (COM7)
+python tools/board_console.py query                 # read RTC
+python tools/board_console.py beep                  # PB0 test beep
 
 # Host and contract checks
 CC="zig cc" sh tools/run_host_tests.sh

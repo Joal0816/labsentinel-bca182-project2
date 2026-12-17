@@ -31,12 +31,15 @@ This directory is for observed evidence only. Do not add fabricated screenshots,
 | 9. Ten command-response trials summary | `2026-12-17_command-trials.json` / `2026-12-17_command-trials.txt` |
 | 10. Thirty-minute run continuity | `2026-12-17_soak-30min.txt` / `.json`, raw `2026-12-17_soak-30min.jsonl` |
 | 11. Upload/board execution and network recovery | `2026-12-17_board-identity.txt` (OpenOCD program/verify), `2026-12-17_network-recovery.txt` / `.jsonl`, `2026-12-17_operator-ui_actual-live.png`, `2026-12-17_operator-ui_actual-ack.png` |
+| 12. Optional hardware: LCD, buzzer, audio, RTC, SPI flash | `2026-12-17_optional-modules-trial.txt` (ST7789 ready, ES8388/I2S3 15,701 us halves, BEEP audio response, RTC set/query/persistence, W25Q64 boot-log persistence); LCD user-confirmed 2026-12-17 |
+| 13. Optional microSD/TF and lux calibration | Pending: no TF card available (boot reports detect=absent); no reference lux meter/readings yet (`light_lux` remains `null`) |
 
 ## Notes
 
 - The test workstation did not have Docker installed; portable Mosquitto 2.0.15 (with the repository password file/ACL), InfluxDB 2.7.12, Grafana 13.3.0 (with the repository provisioning/dashboard) and the repository gateway were used. All measurements in the 2026-12-17 logs came from the physical board; `tools/simulate_device.py` output is only software evidence.
+- The optional-module trial was captured on 2026-12-17 after adding the ST7789 LCD, PB0 buzzer, ES8388/I2S3 audio meter, internal LSE RTC, W25Q64 boot log and TF-card probe. It was not a 30-minute soak; the 30-minute soak is the earlier core-firmware evidence.
 - GPIOF/PA7 status-matrix drive, PF11 indicator, PC0 button, USART1 console and the RW007 SPI2 wiring are recorded in `docs/HARDWARE_INVENTORY.md` and `2026-12-17_board-identity.txt`.
-- AP3216C `light_lux` is intentionally null until calibrated against a reference meter; raw light counts and proximity counts are published.
+- AP3216C `light_lux` is intentionally null until calibrated against a reference meter; raw light counts and proximity counts are published. The fitted SPI flash reports JEDEC `EF4017` (W25Q64, 8 MB); the fitted TF socket currently has no card.
 - On 2026-12-17 this workstation's first bench run hit a host network-relay accept failure and lost telemetry for part of a run; the relay was replaced with a rebinding TCP forwarder and the clean 30-minute soak was rerun. That environmental failure is not counted as a board pass and its temporary log was discarded; the final soak evidence is the clean rerun. (The board itself kept sensing and reported fault counters zero throughout that failed bench run.)
 
 ## Naming

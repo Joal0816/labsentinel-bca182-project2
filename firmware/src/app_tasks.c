@@ -1,14 +1,20 @@
 #include "app_tasks.h"
 
 #include "FreeRTOS.h"
+#include "audio_capture.h"
 #include "boot_id.h"
+#include "buzzer_port.h"
 #include "control_logic.h"
 #include "diag.h"
 #include "motion_detector.h"
 #include "led_matrix.h"
 #include "mqtt_client.h"
 #include "queue.h"
+#include "rtc_port.h"
 #include "rw007.h"
+#include "sd_port.h"
+#include "station_display.h"
+#include "storage_port.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -22,6 +28,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef enum {
@@ -46,6 +53,7 @@ typedef struct {
     uint32_t environment_heartbeats;
     uint32_t control_heartbeats;
     uint32_t communication_heartbeats;
+    uint32_t audio_heartbeats;
     uint32_t sensor_faults;
     uint32_t command_rejections;
     uint32_t minimum_free_heap;
@@ -53,6 +61,8 @@ typedef struct {
     UBaseType_t environment_stack_words;
     UBaseType_t control_stack_words;
     UBaseType_t communication_stack_words;
+    UBaseType_t audio_stack_words;
+    UBaseType_t display_stack_words;
 } MonitorDiagnostics;
 
 static QueueHandle_t control_queue;
@@ -65,6 +75,7 @@ static TaskHandle_t control_handle;
 static TaskHandle_t communication_handle;
 static TaskHandle_t health_handle;
 static TaskHandle_t display_handle;
+static TaskHandle_t audio_handle;
 static volatile MonitorDiagnostics diagnostics = {0};
 static volatile IndicatorState actual_indicator = INDICATOR_OFF;
 static char last_command_id[37];
@@ -106,6 +117,7 @@ static void motion_task(void *argument)
     TickType_t wake = xTaskGetTickCount();
     MotionSample sample = {0};
     MotionDetector detector;
+    bool previous_motion = false;
     motion_detector_init(&detector, 0.20f, 15.0f, 200U, 500U);
     for (;;) {
         if (sensor_port_read_motion(&sample) && sample.valid) {
@@ -127,16 +139,33 @@ static void motion_task(void *argument)
                     &detector, sample.pitch_deg, sample.roll_deg,
                     sample.dynamic_accel_rms_g, now_ms);
             }
+            if (sample.motion_event && !previous_motion) {
+                buzzer_port_beep(80U);
+            }
+            previous_motion = sample.motion_event;
             (void)xQueueOverwrite(latest_motion, &sample);
         } else {
             /* Never leave an old sample looking current after a failed read. */
             MotionSample invalid = {0};
             invalid.uptime_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
             (void)xQueueOverwrite(latest_motion, &invalid);
+            previous_motion = false;
             diagnostics.sensor_faults++;
         }
         diagnostics.motion_heartbeats++;
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(20U));
+    }
+}
+
+static void audio_task(void *argument)
+{
+    (void)argument;
+    audio_capture_init();
+    TickType_t wake = xTaskGetTickCount();
+    for (;;) {
+        audio_capture_poll();
+        diagnostics.audio_heartbeats++;
+        vTaskDelayUntil(&wake, pdMS_TO_TICKS(5U));
     }
 }
 
@@ -147,9 +176,16 @@ static void display_task(void *argument)
     uint8_t last_red = 0xFFU;
     uint8_t last_green = 0xFFU;
     uint8_t last_blue = 0xFFU;
+    (void)station_display_init();
     for (;;) {
         MotionSample motion = {0};
-        (void)xQueuePeek(latest_motion, &motion, 0U);
+        EnvironmentSample environment = {0};
+        const TickType_t now = xTaskGetTickCount();
+        const uint32_t now_ms = (uint32_t)(now * portTICK_PERIOD_MS);
+        const bool have_motion = xQueuePeek(latest_motion, &motion, 0U) == pdPASS;
+        const bool have_environment =
+            xQueuePeek(latest_environment, &environment, 0U) == pdPASS;
+
         uint8_t red;
         uint8_t green;
         uint8_t blue;
@@ -168,6 +204,26 @@ static void display_task(void *argument)
             last_green = green;
             last_blue = blue;
         }
+
+        StationDisplaySnapshot display = {0};
+        display.environment = environment;
+        display.motion = motion;
+        display.environment_fresh =
+            have_environment && (uint32_t)(now_ms - environment.uptime_ms) <= 5000U;
+        display.motion_fresh =
+            have_motion && motion.valid && (uint32_t)(now_ms - motion.uptime_ms) <= 1000U;
+        display.wifi_connected = rw007_connected();
+        display.mqtt_connected = mqtt_client_connected();
+        display.output_on = actual_indicator == INDICATOR_ON;
+#ifdef LABSENTINEL_LUX_VERIFIED
+        display.lux_verified = true;
+#else
+        display.lux_verified = false;
+#endif
+        audio_capture_meter(&display.audio_rms, &display.audio_peak,
+                            &display.audio_frequency_hz);
+        rtc_port_format_clock(display.clock, sizeof(display.clock));
+        station_display_render(&display);
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(250U));
     }
 }
@@ -254,6 +310,7 @@ static void control_task(void *argument)
             }
         }
         diagnostics.control_heartbeats++;
+        buzzer_port_poll();
     }
 }
 
@@ -389,39 +446,95 @@ static void communication_task(void *argument)
     }
 }
 
+static void console_process_line(char *line)
+{
+    if (strncmp(line, "TIME ", 5U) == 0) {
+        char *end = NULL;
+        const unsigned long value = strtoul(&line[5], &end, 10);
+        if (end != &line[5] && *end == '\0' &&
+            rtc_port_set_epoch((uint32_t)value)) {
+            char stamp[24];
+            rtc_port_format(stamp, sizeof(stamp));
+            printf("[rtc] set %s\r\n", stamp);
+        } else {
+            printf("[rtc] rejected\r\n");
+        }
+    } else if (strcmp(line, "TIME?") == 0) {
+        char stamp[24];
+        rtc_port_format(stamp, sizeof(stamp));
+        printf("[rtc] %s (%s)\r\n", stamp, rtc_port_time_valid() ? "valid" : "unset");
+    } else if (strcmp(line, "BEEP") == 0) {
+        buzzer_port_beep(150U);
+        printf("[buzzer] beep\r\n");
+    } else {
+        printf("[console] unknown (TIME <epoch>, TIME?, BEEP)\r\n");
+    }
+}
+
+static void console_poll(void)
+{
+    static char line[64];
+    static size_t length;
+    char incoming[32];
+    const size_t count = diag_read(incoming, sizeof(incoming));
+    for (size_t i = 0U; i < count; ++i) {
+        const char c = incoming[i];
+        if (c == '\r' || c == '\n') {
+            if (length > 0U) {
+                line[length] = '\0';
+                console_process_line(line);
+                length = 0U;
+            }
+        } else if (length + 1U < sizeof(line)) {
+            line[length++] = c;
+        } else {
+            length = 0U;
+        }
+    }
+}
+
 static void health_task(void *argument)
 {
     (void)argument;
     TickType_t wake = xTaskGetTickCount();
     uint32_t seconds = 0U;
     for (;;) {
+        console_poll();
         diagnostics.minimum_free_heap = xPortGetMinimumEverFreeHeapSize();
         diagnostics.motion_stack_words = uxTaskGetStackHighWaterMark(motion_handle);
         diagnostics.environment_stack_words = uxTaskGetStackHighWaterMark(environment_handle);
         diagnostics.control_stack_words = uxTaskGetStackHighWaterMark(control_handle);
         diagnostics.communication_stack_words = uxTaskGetStackHighWaterMark(communication_handle);
+        diagnostics.audio_stack_words = uxTaskGetStackHighWaterMark(audio_handle);
+        diagnostics.display_stack_words = uxTaskGetStackHighWaterMark(display_handle);
         seconds++;
 #if LABSENTINEL_CONSOLE_UART
         if ((seconds % 10U) == 0U) {
             EnvironmentSample environment = {0};
             MotionSample motion = {0};
+            char rtc_text[24];
+            rtc_port_format(rtc_text, sizeof(rtc_text));
             (void)xQueuePeek(latest_environment, &environment, 0U);
             (void)xQueuePeek(latest_motion, &motion, 0U);
-            printf("[health] t=%lus boot=%s heap=%lu hb=%lu/%lu/%lu/%lu faults=%lu reject=%lu "
-                   "stacks=%u/%u/%u/%u env_valid=%u%u%u%u T=%.2f RH=%.2f light=%u prox=%u "
-                   "motion=%u/%u pitch=%.2f roll=%.2f out=%s\r\n",
-                   (unsigned long)seconds, boot_id_get(),
+            printf("[health] t=%lus boot=%s rtc=%s heap=%lu hb=%lu/%lu/%lu/%lu/%lu "
+                   "faults=%lu reject=%lu stacks=%u/%u/%u/%u/%u/%u env_valid=%u%u%u%u "
+                   "T=%.2f RH=%.2f light=%u prox=%u motion=%u/%u pitch=%.2f roll=%.2f "
+                   "out=%s beeps=%lu\r\n",
+                   (unsigned long)seconds, boot_id_get(), rtc_text,
                    (unsigned long)diagnostics.minimum_free_heap,
                    (unsigned long)diagnostics.motion_heartbeats,
                    (unsigned long)diagnostics.environment_heartbeats,
                    (unsigned long)diagnostics.control_heartbeats,
                    (unsigned long)diagnostics.communication_heartbeats,
+                   (unsigned long)diagnostics.audio_heartbeats,
                    (unsigned long)diagnostics.sensor_faults,
                    (unsigned long)diagnostics.command_rejections,
                    (unsigned)diagnostics.motion_stack_words,
                    (unsigned)diagnostics.environment_stack_words,
                    (unsigned)diagnostics.control_stack_words,
                    (unsigned)diagnostics.communication_stack_words,
+                   (unsigned)diagnostics.audio_stack_words,
+                   (unsigned)diagnostics.display_stack_words,
                    (unsigned)environment.temperature_valid,
                    (unsigned)environment.humidity_valid,
                    (unsigned)environment.light_valid,
@@ -430,7 +543,8 @@ static void health_task(void *argument)
                    (unsigned)environment.light_raw, (unsigned)environment.proximity_raw,
                    (unsigned)motion.valid, (unsigned)motion.motion_event,
                    (double)motion.pitch_deg, (double)motion.roll_deg,
-                   indicator_name(actual_indicator));
+                   indicator_name(actual_indicator),
+                   (unsigned long)buzzer_port_beep_count());
         }
 #endif
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(1000U));
@@ -454,7 +568,23 @@ void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
 void labsentinel_tasks_start(void)
 {
     diag_init();
+    const bool rtc_ok = rtc_port_init();
+    if (rtc_ok) {
+        char stamp[24];
+        rtc_port_format(stamp, sizeof(stamp));
+        printf("rtc: LSE ready (%s)\r\n", stamp);
+    } else {
+        printf("rtc: unavailable\r\n");
+    }
     boot_id_init(LABSENTINEL_DEVICE);
+    uint32_t rtc_epoch = 0U;
+    const bool rtc_epoch_valid = rtc_port_get_epoch(&rtc_epoch);
+    (void)storage_port_init(boot_id_get(), rtc_epoch, rtc_epoch_valid);
+    (void)sd_port_init();
+    buzzer_port_init();
+    buzzer_port_beep(120U);
+    printf("buzzer: PB0 self-test\r\n");
+    printf("console: TIME <epoch>, TIME?, BEEP\r\n");
     sensor_port_init();
     control_port_init();
     led_matrix_init();
@@ -475,8 +605,9 @@ void labsentinel_tasks_start(void)
     configASSERT(xTaskCreate(control_task, "Control", 384U, NULL, 4U, &control_handle) == pdPASS);
     configASSERT(xTaskCreate(communication_task, "Communications", 2048U, NULL, 2U,
                              &communication_handle) == pdPASS);
+    configASSERT(xTaskCreate(audio_task, "Audio", 384U, NULL, 3U, &audio_handle) == pdPASS);
     configASSERT(xTaskCreate(health_task, "Health", 640U, NULL, 1U, &health_handle) == pdPASS);
-    configASSERT(xTaskCreate(display_task, "Display", 384U, NULL, 1U, &display_handle) == pdPASS);
+    configASSERT(xTaskCreate(display_task, "Display", 640U, NULL, 1U, &display_handle) == pdPASS);
     vTaskStartScheduler();
     for (;;) { __NOP(); }
 }

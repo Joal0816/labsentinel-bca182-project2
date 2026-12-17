@@ -32,7 +32,7 @@ The system is evaluated on a local workstation and the assigned RT-Spark Spark-1
 - Required firmware stack: PlatformIO, STM32Cube HAL/LL, and FreeRTOS. Arduino is excluded.
 - Local services: authenticated Mosquitto, InfluxDB, Grafana, and a Python gateway/API.
 - The board revision (HW V1.1), pin map, Wi-Fi module, fitted sensors and physical output mappings were verified on the actual Spark-1 board on 2026-12-17 and recorded in `docs/HARDWARE_INVENTORY.md`.
-- The controlled output is the verified onboard PF11 indicator LED. Remote ON/OFF commands and the local button are serialized by the control task; the 19-LED matrix shows local status colours. Optional LCD/buzzer/storage are out of scope for Project 2.
+- The controlled output is the verified onboard PF11 indicator LED. Remote ON/OFF commands and the local button are serialized by the control task; the 19-LED matrix shows local status colours. Optional ST7789 LCD, PB0 buzzer, ES8388/I2S3 audio meter, internal LSE RTC and W25Q64 boot-log storage are integrated and verified; microSD card read and AP3216C lux calibration remain pending card/reference.
 - The public demo uses conspicuously labeled fixture data and cannot send hardware commands. Actual mode uses the local gateway and real device messages.
 
 ## Brand Commitments

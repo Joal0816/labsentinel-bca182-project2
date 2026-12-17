@@ -1,0 +1,105 @@
+=== BOOT 1 (reset, complete boot through first health line) ===
+rtc: LSE ready (2026-12-17T12:48:40Z)
+storage: W25Q64 8MB JEDEC=EF4017
+storage: boot#8 slot=7 previous=rt-spark-01-372149d3
+storage: TF card detect=absent
+storage: TF card init failed (err=0x00000004)
+buzzer: PB0 self-test
+console: TIME <epoch>, TIME?, BEEP
+i2c PF1/PF0 found: 0x10 0x1E 0x68
+i2c PE0/PE1 found: 0x38
+aht10: normal command not acknowledged
+aht10: configured=0 measured=1
+icm20608: WHO_AM_I=0xAF
+icm20608: PWR1=0x00 ACCEL_CFG1=0x00
+sensors: aht10=1/1 ap3216c=1/1 icm20608=1/1 (found/ready)
+es8388: configured=1
+audio: 16 kHz PCM16 capture started; connect a mic to CN3
+[WIFI] RW007 ready
+audio: halves=64 half_us=15701 rms=24 peak=96 freq=125 max_rms=90 max_peak=456 errors=0
+[WIFI] joined PLDTHOMEFIBRqtSDp (attempt 1)
+audio: halves=127 half_us=15701 rms=35 peak=135 freq=250 max_rms=90 max_peak=456 errors=0
+audio: halves=191 half_us=15701 rms=25 peak=110 freq=125 max_rms=141 max_peak=765 errors=0
+[WIFI] connect event=1
+[WIFI] promisc result=0
+[WIFI] mac=FC:58:4A:A6:E5:06
+[WIFI] DHCP started err=0
+audio: halves=254 half_us=15701 rms=26 peak=121 freq=187 max_rms=141 max_peak=765 errors=0
+display: ST7789 240x240 ready
+audio: halves=318 half_us=15701 rms=23 peak=88 freq=125 max_rms=141 max_peak=765 errors=0
+audio: halves=381 half_us=15701 rms=23 peak=90 freq=62 max_rms=141 max_peak=765 errors=0
+[WIFI] ip=192.168.1.210
+audio: halves=445 half_us=15701 rms=26 peak=101 freq=62 max_rms=141 max_peak=765 errors=0
+audio: halves=508 half_us=15701 rms=26 peak=92 freq=62 max_rms=141 max_peak=765 errors=0
+audio: halves=572 half_us=15701 rms=28 peak=100 freq=62 max_rms=141 max_peak=765 errors=0
+audio: halves=634 half_us=15701 rms=30 peak=114 freq=125 max_rms=408 max_peak=1890 errors=0
+audio: halves=698 half_us=15701 rms=28 peak=105 freq=62 max_rms=408 max_peak=1890 errors=0
+[MQTT] connection timeout
+audio: halves=761 half_us=15701 rms=25 peak=94 freq=125 max_rms=408 max_peak=1890 errors=0
+[health] t=10s boot=rt-spark-01-8ba9aa7b rtc=2026-12-17T12:48:53Z heap=10664 hb=657/7/649/763/2599 faults=0 reject=0 stacks=259/267/323/208/217/414 env_valid=1111 T=27.60 RH=65.30 light=13 prox=0 motion=1/0 pitch=-0.80 roll=-3.31 out=OFF beeps=1
+=== RTC SET/READ (host UTC epoch 1797511735) ===
+[rtc] set 2026-12-17T12:48:55Z
+[rtc] 2026-12-17T12:48:55Z (valid)
+=== AUDIO BASELINE ===
+audio: halves=1015 half_us=15701 rms=22 peak=102 freq=0 max_rms=408 max_peak=1890 errors=0
+=== BUZZER BEEP x4 + AUDIO CAPTURE ===
+[buzzer] beep
+[buzzer] beep
+audio: halves=1079 half_us=15701 rms=2549 peak=6881 freq=2125 max_rms=2840 max_peak=7847 errors=0
+[buzzer] beep
+[buzzer] beep
+audio: halves=1142 half_us=15701 rms=2567 peak=6821 freq=2125 max_rms=2840 max_peak=7871 errors=0
+audio: window ready samples=32000 rms=285 peak=2165
+audio: halves=1206 half_us=15701 rms=63 peak=389 freq=250 max_rms=2840 max_peak=7871 errors=0
+audio: halves=1269 half_us=15701 rms=41 peak=156 freq=312 max_rms=4515 max_peak=11296 errors=0
+audio: halves=1333 half_us=15701 rms=28 peak=95 freq=125 max_rms=4515 max_peak=11296 errors=0
+=== BOOT 2 (reset, persistence check through health line) ===
+rtc: LSE ready (2026-12-17T12:49:03Z)
+storage: W25Q64 8MB JEDEC=EF4017
+storage: boot#9 slot=8 previous=rt-spark-01-8ba9aa7b
+storage: TF card detect=absent
+storage: TF card init failed (err=0x00000004)
+buzzer: PB0 self-test
+console: TIME <epoch>, TIME?, BEEP
+i2c PF1/PF0 found: 0x10 0x1E 0x68
+i2c PE0/PE1 found: 0x38
+aht10: normal command not acknowledged
+aht10: configured=0 measured=1
+icm20608: WHO_AM_I=0xAF
+icm20608: PWR1=0x00 ACCEL_CFG1=0x00
+sensors: aht10=1/1 ap3216c=1/1 icm20608=1/1 (found/ready)
+es8388: configured=1
+audio: 16 kHz PCM16 capture started; connect a mic to CN3
+[WIFI] RW007 ready
+audio: halves=64 half_us=15701 rms=945 peak=1488 freq=0 max_rms=23229 max_peak=32768 errors=0
+[WIFI] joined PLDTHOMEFIBRqtSDp (attempt 1)
+audio: window ready samples=32000 rms=6577 peak=32768
+audio: halves=127 half_us=15701 rms=30 peak=98 freq=62 max_rms=23229 max_peak=32768 errors=0
+audio: halves=191 half_us=15701 rms=84 peak=277 freq=500 max_rms=23229 max_peak=32768 errors=0
+[WIFI] connect event=1
+[WIFI] promisc result=0
+[WIFI] mac=FC:58:4A:A6:E5:06
+[WIFI] DHCP started err=0
+audio: halves=254 half_us=15701 rms=85 peak=260 freq=562 max_rms=23229 max_peak=32768 errors=0
+display: ST7789 240x240 ready
+audio: halves=318 half_us=15701 rms=82 peak=346 freq=312 max_rms=23229 max_peak=32768 errors=0
+audio: halves=381 half_us=15701 rms=34 peak=130 freq=187 max_rms=23229 max_peak=32768 errors=0
+[WIFI] ip=192.168.1.210
+audio: halves=445 half_us=15701 rms=55 peak=265 freq=62 max_rms=23229 max_peak=32768 errors=0
+audio: halves=508 half_us=15701 rms=35 peak=119 freq=250 max_rms=23229 max_peak=32768 errors=0
+audio: halves=572 half_us=15701 rms=44 peak=173 freq=437 max_rms=23229 max_peak=32768 errors=0
+audio: halves=634 half_us=15701 rms=83 peak=253 freq=250 max_rms=23229 max_peak=32768 errors=0
+audio: halves=698 half_us=15701 rms=39 peak=170 freq=562 max_rms=23229 max_peak=32768 errors=0
+[MQTT] connection timeout
+audio: halves=761 half_us=15701 rms=21 peak=78 freq=62 max_rms=23229 max_peak=32768 errors=0
+[health] t=10s boot=rt-spark-01-1c3cf1ff rtc=2026-12-17T12:49:17Z heap=10664 hb=657/7/649/762/2598 faults=0 reject=0 stacks=259/267/323/208/217/432 env_valid=1111 T=27.50 RH=65.70 light=72 prox=10 motion=1/0 pitch=2.75 roll=1.95 out=OFF beeps=1
+=== SUMMARY ===
+capture host UTC: 2026-12-17T12:49:18.748608+00:00
+boot1_id=rt-spark-01-8ba9aa7b
+boot2_id=rt-spark-01-1c3cf1ff
+storage_boot2=storage: boot#9 slot=8 previous=rt-spark-01-8ba9aa7b
+previous_boot_id_matches_boot1=yes
+=== PHYSICAL CONFIRMATION (user, 2026-12-17) ===
+LCD dashboard: user reported looks correct/readable (values and layout).
+TF/microSD card: none available; boot reports detect=absent (no block-0 read test).
+Lux calibration: no reference lux readings supplied; light_lux remains null in firmware.
