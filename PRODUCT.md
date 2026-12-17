@@ -24,15 +24,15 @@ The STM32 board remains responsible for sensing and physical control. The local 
 
 ## Operating Context
 
-The system is evaluated on a local workstation and the assigned RT-Spark board. The board is currently unavailable in this workspace. The production web build may run in a clearly labeled demo mode; the local actual-data mode must never replace missing sensor values with generated readings.
+The system is evaluated on a local workstation and the assigned RT-Spark Spark-1 board (STM32F407ZGT6, HW V1.1), which was connected and verified on 2026-12-17. The production web build may run in a clearly labeled demo mode; the local actual-data mode must never replace missing sensor values with generated readings.
 
 ## Capabilities and Constraints
 
 - Required sensors: AHT10 temperature/humidity, AP3216C light/proximity, and ICM20608 accelerometer/gyroscope.
 - Required firmware stack: PlatformIO, STM32Cube HAL/LL, and FreeRTOS. Arduino is excluded.
 - Local services: authenticated Mosquitto, InfluxDB, Grafana, and a Python gateway/API.
-- The board revision, pin map, Wi-Fi module, storage, and physical output mappings are unverified until the actual board is inspected. Do not upload or claim hardware behavior before that gate.
-- The controlled output is the verified onboard indicator LED. Remote ON/OFF commands and the local button are serialized by the control task.
+- The board revision (HW V1.1), pin map, Wi-Fi module, fitted sensors and physical output mappings were verified on the actual Spark-1 board on 2026-12-17 and recorded in `docs/HARDWARE_INVENTORY.md`.
+- The controlled output is the verified onboard PF11 indicator LED. Remote ON/OFF commands and the local button are serialized by the control task; the 19-LED matrix shows local status colours. Optional LCD/buzzer/storage are out of scope for Project 2.
 - The public demo uses conspicuously labeled fixture data and cannot send hardware commands. Actual mode uses the local gateway and real device messages.
 
 ## Brand Commitments
@@ -41,7 +41,7 @@ Use the working name LabSentinel. The dashboard should feel clear and lively, wi
 
 ## Evidence on Hand
 
-The Project 2 PDF is the authoritative assignment. No RT-Spark board, board photographs, verified pin map, device readings, or hardware test results are available in the Project 2 folder.
+The Project 2 PDF is the authoritative assignment. The actual RT-Spark Spark-1 HW V1.1 board was available on 2026-12-17; front/back photographs, the verified pin map, live sensor/command logs, UI and Grafana screenshots and the verification matrix are in `docs/HARDWARE_INVENTORY.md`, `docs/VERIFICATION.md`, and `evidence/2026-12-17_*`.
 
 ## Product Principles
 

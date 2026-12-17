@@ -7,6 +7,9 @@ static bool clock_init_hse(void)
     RCC_OscInitTypeDef oscillator = {0};
     RCC_ClkInitTypeDef clocks = {0};
 
+    __HAL_RCC_PWR_CLK_ENABLE();
+    __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
+
     oscillator.OscillatorType = RCC_OSCILLATORTYPE_HSE;
     oscillator.HSEState = RCC_HSE_ON;
     oscillator.PLL.PLLState = RCC_PLL_ON;

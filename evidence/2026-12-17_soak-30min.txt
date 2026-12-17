@@ -1,0 +1,36 @@
+30-minute continuity soak — 2026-12-17
+======================================
+Board: RT-Spark Spark-1 STM32F407ZGT6 HW V1.1; boot_id rt-spark-01-692d0a30.
+Firmware: final Project 2 working tree (LED matrix + motion detector + button
+debounce + TIM6 HAL tick + 2048-word communications/640-word health stacks).
+Link: Wi-Fi -> authenticated Mosquitto 2.0.15 -> MQTT subscriber; serial COM7
+health diagnostics logged simultaneously.
+Raw capture: evidence/2026-12-17_soak-30min.jsonl
+Machine summary: evidence/2026-12-17_soak-30min.json
+
+Results:
+  Wall duration            1841.8 s (30 min 42 s)
+  Uptime span              1831.1 s (first uptime 2,233,391 ms -> 4,064,504 ms)
+  Expected telemetry       367 (from 5 s cadence over the uptime span; 360/30 min)
+  Telemetry received       367 / 367
+  Sequence range           238 .. 604 inclusive, no duplicates/gaps
+  Sequence gaps            none
+  Boot IDs seen            rt-spark-01-692d0a30 only (no resets)
+  Status messages          62, all state=online, wifi=true, mqtt=true,
+                           actual_output=OFF, no fault_code
+  Health lines             184 (~1 per 10 s)
+  Task faults              0 throughout (max faults=0)
+  Rejected commands        0 throughout (max reject=0)
+  Minimum free heap        13,424 bytes constant
+  Stack headroom words     motion 259 / environment 281 / control 323 /
+                           communications 187 (of 2048)
+  Invalid health lines     0 (env_valid=1111, motion=1/0 in every line)
+  Serial errors            none
+  MQTT timeout/error lines none (no reconnects in this run)
+
+Representative final health line:
+[health] t=4060s boot=rt-spark-01-692d0a30 heap=13424 hb=203155/2032/201121/316193 faults=0 reject=0 stacks=259/281/323/187 env_valid=1111 T=26.30 RH=62.70 light=5 prox=0 motion=1/0 pitch=-1.37 roll=-3.43 out=OFF
+
+The soak ran continuously against the resilient local TCP relay -> Mosquitto
+with the same gateway/InfluxDB/UI services; it completed with all expected
+telemetry and zero resets or task faults.

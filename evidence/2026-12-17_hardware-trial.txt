@@ -1,0 +1,64 @@
+Clean physical hardware trial — 2026-12-17 (user-performed, logged live)
+=======================================================================
+Board: RT-Spark Spark-1, STM32F407ZGT6, HW V1.1; ST-Link VCP COM7 115200.
+Firmware: Project 2 working tree, boot_id rt-spark-01-4ea92ad9.
+Live path: board -> RW007 Wi-Fi -> authenticated Mosquitto 2.0.15 (ACL users
+labsentinel-rt-spark-01 / lab-sentinel-device and lab-sentinel-service) ->
+MQTT topics bca182/group-01/rt-spark-01/...
+Raw logger capture: evidence/2026-12-17_hardware-trial.jsonl
+(MQTT telemetry/status + serial health lines, 5 s telemetry cadence)
+
+User-performed steps and observed results:
+
+1. Local button + output + LED matrix
+   User pressed Key0/PC0 twice (once for ON, once for OFF) and confirmed the
+   19-LED white matrix lit with status colours, plus the single blue PF11 LED.
+   Telemetry seq 18 (49.94 s in log): actual_output = "ON".
+   Telemetry seq 19 (54.97 s): actual_output = "OFF".
+   Serial health line at t=100 s: out=OFF; no reset, no faults, reject=0.
+   Button debounce (30 ms, press-edge only) produced one toggle per press.
+
+2. Temperature and relative humidity (AHT10/AHT21, I2C3 PE0/PE1)
+   Before breathing (seq 12-22): T 27.0-27.2 C, RH 62.0-62.8 %.
+   User breathed gently on the sensor; live telemetry:
+     seq 24 (84.75 s): T 27.3 C, RH 65.3 %
+     seq 25 (84.95 s): T 27.3 C, RH 65.4 %
+     seq 26 (89.96 s): T 27.3 C, RH 66.1 %   (peak RH)
+     seq 27 (94.96 s): T 27.3 C, RH 65.5 %
+     seq 30 (109.97 s): T 27.3 C, RH 65.1 %
+   Observed: humidity rose 62.0 -> 66.1 % (+4.1 points) and returned toward
+   baseline; temperature stayed plausible (27.0 -> 27.3 C).
+
+3. Ambient light and proximity (AP3216C, I2C2 PF1/PF0)
+   Baseline (seq 10-22): light_raw 12-15 counts, proximity_raw 0-6 counts,
+   light_lux null (conversion not calibrated against a reference meter).
+   User covered and uncovered the optical sensor:
+     seq 24 (84.75 s): light_raw 11, proximity_raw 386
+     seq 25 (84.95 s): light_raw  6, proximity_raw  82
+     seq 26 (89.96 s): light_raw  0, proximity_raw 1023   (fully covered)
+     seq 27 (94.96 s): light_raw 30, proximity_raw 0      (uncovered)
+   Observed: repeatable light drop (15 -> 0 -> 30 raw counts) and near-object
+   proximity jump (0 -> 1023 -> 0 counts).
+
+4. Motion / tilt event (ICM20608, I2C2 PF1/PF0)
+   Stationary baseline before trial: pitch ~0 deg, roll ~-1.9 deg,
+   motion_event false.
+   User tilted the board and returned it flat (raw accelerometer/gyro values
+   continued to be reported; magnetic-free 6-axis):
+     seq 28 (99.96 s): pitch -23.2 deg, roll 8.3 deg, motion_event true
+     seq 29 (104.97 s): pitch -3.91 deg, roll -3.61 deg, motion_event false
+   Motion detector: 15 deg tilt or 0.20 g dynamic threshold, 200 ms assert,
+   500 ms clear; event asserted while tilted and cleared after returning flat.
+
+5. User visual confirmations
+   - Single blue PF11 LED lit when output ON, dark when OFF.
+   - 19-LED matrix lit status colours: green online/idle, blue indicator ON,
+     amber while motion was detected.
+   - No LED matrix display was present before the matrix driver was added;
+     the white diffuser is now driven by firmware.
+
+Note: this trial ran on the build immediately before the final 30-minute soak;
+the only later firmware change was increasing the Health (640 words) and
+Display (384 words) task stacks after a health printf overflow was found.
+Sensor, motion-detector, button and matrix logic were unchanged; the final
+build running the 30-minute soak contains the same application behavior.

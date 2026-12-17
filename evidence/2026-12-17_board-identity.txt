@@ -1,0 +1,68 @@
+Board identity and inventory verification — 2026-12-17
+=====================================================
+
+Board photographs (user-supplied, front and back):
+  evidence/2026-12-17_board_front.png
+  evidence/2026-12-17_board_back.png
+Front silkscreen: "RT-Spark 星火①号" / RT-Thread / IoT board with fitted
+AHT10/AHT21, AP3216C, ICM20608, RW007 module, 19-LED matrix diffuser behind
+white cover, buttons and connectors.
+Back silkscreen: "HW: V1.1" and "24/23", www.rt-thread.org.
+Board revision recorded: RT-Spark Spark-1, HW V1.1 (24/23).
+
+Debug / programmer:
+  ST-LINK V2-1 integrated on board, USB VID:PID 0483:374B,
+  SER 066BFF535548867187042644, ST-Link Virtual COM Port = COM7.
+  SWD DPIDR 0x2ba01477 (Cortex-M4 r0p1, 6 breakpoints, 4 watchpoints).
+  DBGMCU_IDCODE (0xE0042000) read over SWD = 0x101f6413:
+    DEV_ID = 0x413 (STM32F405/407/415/417 family), 1024 KiB flash.
+  Clock registers read while running (OpenOCD AHB reads):
+    RCC_PLLCFGR (0x40023804) = 0x07405408 -> HSE 8 MHz source,
+      PLLM=8, PLLN=336, PLLP=2, PLLQ=7 -> 168 MHz PLL.
+    RCC_CFGR (0x40023808) = 0x0000940a -> SWS=PLL, AHB /1,
+      APB1 /4 (42 MHz), APB2 /2 (84 MHz).
+  OpenOCD upload verified over ST-Link/SWD:
+    Programming Finished / Verify Started / Verified OK.
+
+Serial diagnostics (USART1 PA9/PA10 through ST-Link VCP, 115200 8N1):
+  Boot scan output observed on COM7:
+    i2c PF1/PF0 found: 0x10 0x1E 0x68
+    i2c PE0/PE1 found: 0x38
+    aht10: normal command not acknowledged
+    aht10: configured=0 measured=1
+    icm20608: WHO_AM_I=0xAF
+    icm20608: PWR1=0x00 ACCEL_CFG1=0x00
+    sensors: aht10=1/1 ap3216c=1/1 icm20608=1/1 (found/ready)
+  0x10 is the onboard ES8388 codec on the shared PF1/PF0 bus; 0x1E is the
+  AP3216C and 0x68 the ICM20608 (reports WHO_AM_I 0xAF on this board);
+  0x38 on PE0/PE1 is the fitted AHT10/AHT21.
+
+RW007 Wi-Fi module (SPI2: SCK PB13, MISO PC2, MOSI PC3, CS PF10, RST PG15, INT PG11):
+  Join sequence captured on 2026-12-17:
+    [WIFI] RW007 ready
+    [WIFI] connect event=1
+    [WIFI] promisc result=0
+    [WIFI] mac=FC:58:4A:A6:E5:06
+    [WIFI] DHCP started err=0
+    [WIFI] ip=192.168.1.210
+  Station joined the configured 2.4 GHz WPA2-Personal home AP (credentials
+  only in ignored secrets.h); DHCP address received.
+
+GPIO readback (GPIOF ODR 0x40021414, GPIOA ODR 0x40020014 while running):
+  PF11 indicator LED (common-anode, active low): bit 11 = 1 for OFF,
+    driven low for ON. Single blue LED observed lit when ON and dark when OFF.
+  PC0 user button configured input with pull-up, active low; debounced 30 ms.
+  PF2 19-LED matrix enable active low (bit 2 = 0 enables), PA7 matrix data
+    (idle low). Matrix observed lit through the white diffuser with status
+    colours (green idle/online, blue indicator ON, amber motion, red offline
+    during broker outage).
+
+Fitted modules used/verified for Project 2:
+  - AHT10/AHT21 temp/humidity at 0x38, soft I2C3 PE0/PE1.
+  - AP3216C light/proximity at 0x1E, soft I2C2 PF1/PF0.
+  - ICM20608 accel/gyro at 0x68, soft I2C2 PF1/PF0.
+  - RW007 Wi-Fi (MQTT over TCP), SPI2 pins above.
+  - Key0 button PC0; blue indicator PF11; 19-LED matrix PF2/PA7.
+  - ST7789 240x240 colour LCD, buzzer, ES8388 audio, RTC and storage are
+    fitted/documented on Spark-1 but are not driven by the Project 2
+    firmware (Project 2 uses the sensor, LED-matrix and indicator subset).

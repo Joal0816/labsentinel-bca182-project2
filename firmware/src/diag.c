@@ -2,6 +2,14 @@
 
 #include "stm32f4xx_hal.h"
 
+#include <stdio.h>
+
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#include "secrets.example.h"
+#endif
+
 #ifndef LABSENTINEL_CONSOLE_UART
 #define LABSENTINEL_CONSOLE_UART 0
 #endif
@@ -73,6 +81,7 @@ void diag_init(void)
     s_console.Init.HwFlowCtl = UART_HWCONTROL_NONE;
     s_console.Init.OverSampling = UART_OVERSAMPLING_16;
     (void)HAL_UART_Init(&s_console);
+    setvbuf(stdout, NULL, _IONBF, 0);
 #endif
 }
 

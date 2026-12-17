@@ -1,0 +1,9 @@
+MQTT live samples from physical board — 2026-12-17 soak
+=======================================================
+STATUS retained/online (first): {"device_id":"rt-spark-01","state":"online","wifi_connected":true,"mqtt_connected":true,"actual_output":"OFF"}
+STATUS (last): {"device_id":"rt-spark-01","state":"online","wifi_connected":true,"mqtt_connected":true,"actual_output":"OFF"}
+TELEMETRY first seq=238: {"device_id":"rt-spark-01","boot_id":"rt-spark-01-692d0a30","seq":238,"uptime_ms":2233391,"temperature_c":26.5,"humidity_pct":61.0,"light_raw":3,"light_lux":null,"proximity_raw":8,"accel_x_g":0.025,"accel_y_g":-0.059,"accel_z_g":1.077,"gyro_x_dps":-0.02,"gyro_y_dps":-0.33,"gyro_z_dps":-0.29,"pitch_deg":-1.34,"roll_deg":-3.11,"motion_event":false,"actual_output":"OFF"}
+TELEMETRY last seq=604: {"device_id":"rt-spark-01","boot_id":"rt-spark-01-692d0a30","seq":604,"uptime_ms":4064504,"temperature_c":26.3,"humidity_pct":62.7,"light_raw":2,"light_lux":null,"proximity_raw":0,"accel_x_g":0.03,"accel_y_g":-0.059,"accel_z_g":1.08,"gyro_x_dps":-0.11,"gyro_y_dps":-0.61,"gyro_z_dps":-0.25,"pitch_deg":-1.59,"roll_deg":-3.13,"motion_event":false,"actual_output":"OFF"}
+ACK accepted ON: {"device_id":"rt-spark-01","command_id":"final-01","accepted":true,"actual_state":"ON"}
+ACK accepted OFF: {"device_id":"rt-spark-01","command_id":"final-02","accepted":true,"actual_state":"OFF"}
+ACK duplicate command_id final-10 (re-sent ON while OFF): {"device_id":"rt-spark-01","command_id":"final-10","accepted":true,"actual_state":"OFF"}

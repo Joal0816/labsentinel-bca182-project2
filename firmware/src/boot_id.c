@@ -11,9 +11,9 @@ static char s_boot_id[64];
 
 /*
  * The STM32F407 RNG is clocked from the 48 MHz PLL Q output. It is read
- * directly so that the compile-only profile does not depend on HAL_RNG being
- * part of the framework build. A short bounded poll keeps boot deterministic
- * if the peripheral is unavailable.
+ * directly so the profile does not depend on HAL_RNG being part of the
+ * framework build. A short bounded poll keeps boot deterministic if the
+ * peripheral is unavailable.
  */
 static bool rng_read(uint32_t *value)
 {

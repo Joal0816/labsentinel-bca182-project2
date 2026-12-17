@@ -46,6 +46,7 @@
 #define DATA_TYPE_CB 6U
 
 #define SEC_OPEN 0x00000000U
+/* RW007 security mode for a WPA2-PSK AES access point. */
 #define SEC_WPA2_AES 0x00400004U
 
 static SPI_HandleTypeDef wifi_spi;
@@ -53,6 +54,7 @@ static struct netif wifi_netif;
 static uint16_t wifi_seq;
 static bool wifi_joined;
 static bool wifi_connect_seen;
+static bool wifi_module_ready;
 static bool wifi_lwip_ready;
 static bool wifi_dhcp_started;
 static uint32_t wifi_tx_frames;
@@ -384,7 +386,7 @@ static err_t ethernetif_init(struct netif *netif)
 
 bool rw007_init(void)
 {
-    if (wifi_lwip_ready) {
+    if (wifi_module_ready) {
         return true;
     }
 
@@ -395,14 +397,8 @@ bool rw007_init(void)
         return false;
     }
 
-    lwip_init();
-    ip4_addr_t ip = {0}, mask = {0}, gw = {0};
-    netif_add(&wifi_netif, &ip, &mask, &gw, NULL,
-              ethernetif_init, ethernet_input);
-    netif_set_default(&wifi_netif);
-    netif_set_link_up(&wifi_netif);
-    netif_set_up(&wifi_netif);
-    wifi_lwip_ready = true;
+    wifi_module_ready = true;
+    HAL_Delay(200U);
     printf("[WIFI] RW007 ready\r\n");
     return true;
 }
@@ -412,7 +408,7 @@ bool rw007_join(void)
     if (wifi_joined && wifi_connect_seen) {
         return true;
     }
-    if (!wifi_lwip_ready) {
+    if (!wifi_module_ready) {
         return false;
     }
 
@@ -426,12 +422,14 @@ bool rw007_join(void)
     memcpy(join.ssid, WIFI_SSID, join.ssid_len);
     strncpy(join.passwd, WIFI_PASSWORD, sizeof(join.passwd) - 1U);
 
+    HAL_Delay(1000U);
     uint32_t mode = 1U;
     int32_t mode_result = -1;
     if (send_cmd(1U, &mode, sizeof(mode)) &&
         wait_resp(1U, 5000U, &mode_result)) {
         printf("[WIFI] station mode=%ld\r\n", (long)mode_result);
     }
+    HAL_Delay(500U);
 
     int32_t result = -1;
     for (int attempt = 0; attempt < 3 && !wifi_connect_seen; attempt++) {
@@ -462,12 +460,34 @@ bool rw007_join(void)
         printf("[WIFI] join failed\r\n");
         return false;
     }
+    printf("[WIFI] connect event=1\r\n");
+
+    uint32_t promisc = 1U;
+    int32_t promisc_result = -1;
+    if (send_cmd(16U, &promisc, sizeof(promisc)) &&
+        wait_resp(16U, 5000U, &promisc_result)) {
+        printf("[WIFI] promisc result=%ld\r\n", (long)promisc_result);
+    }
 
     uint8_t mac[6] = {0};
     uint16_t mac_len = sizeof(mac);
     if (send_cmd(2U, NULL, 0) && read_value(2U, mac, &mac_len, 5000U) &&
         mac_len == 6U) {
         memcpy(wifi_mac, mac, 6);
+        printf("[WIFI] mac=%02X:%02X:%02X:%02X:%02X:%02X\r\n",
+               wifi_mac[0], wifi_mac[1], wifi_mac[2],
+               wifi_mac[3], wifi_mac[4], wifi_mac[5]);
+    }
+
+    if (!wifi_lwip_ready) {
+        lwip_init();
+        ip4_addr_t ip = {0}, mask = {0}, gw = {0};
+        netif_add(&wifi_netif, &ip, &mask, &gw, NULL,
+                  ethernetif_init, ethernet_input);
+        netif_set_default(&wifi_netif);
+        netif_set_link_up(&wifi_netif);
+        netif_set_up(&wifi_netif);
+        wifi_lwip_ready = true;
     }
 
     if (!wifi_dhcp_started) {

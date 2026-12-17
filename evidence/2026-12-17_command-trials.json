@@ -1,0 +1,201 @@
+{
+  "trials": [
+    {
+      "trial": 1,
+      "requested": "ON",
+      "command_id": "final-01",
+      "latency_s": 0.1016,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-01",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "trial": 2,
+      "requested": "OFF",
+      "command_id": "final-02",
+      "latency_s": 0.0867,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-02",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    },
+    {
+      "trial": 3,
+      "requested": "ON",
+      "command_id": "final-03",
+      "latency_s": 0.079,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-03",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "trial": 4,
+      "requested": "OFF",
+      "command_id": "final-04",
+      "latency_s": 0.09,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-04",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    },
+    {
+      "trial": 5,
+      "requested": "ON",
+      "command_id": "final-05",
+      "latency_s": 0.0886,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-05",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "trial": 6,
+      "requested": "OFF",
+      "command_id": "final-06",
+      "latency_s": 0.0911,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-06",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    },
+    {
+      "trial": 7,
+      "requested": "ON",
+      "command_id": "final-07",
+      "latency_s": 0.0734,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-07",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "trial": 8,
+      "requested": "OFF",
+      "command_id": "final-08",
+      "latency_s": 0.0884,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-08",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    },
+    {
+      "trial": 9,
+      "requested": "ON",
+      "command_id": "final-09",
+      "latency_s": 0.1057,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-09",
+        "accepted": true,
+        "actual_state": "ON"
+      },
+      "ok": true
+    },
+    {
+      "trial": 10,
+      "requested": "OFF",
+      "command_id": "final-10",
+      "latency_s": 0.3685,
+      "ack": {
+        "device_id": "rt-spark-01",
+        "command_id": "final-10",
+        "accepted": true,
+        "actual_state": "OFF"
+      },
+      "ok": true
+    }
+  ],
+  "duplicate": {
+    "command_id": "final-10",
+    "resent_command": "ON",
+    "latency_s": 0.087,
+    "ack": {
+      "device_id": "rt-spark-01",
+      "command_id": "final-10",
+      "accepted": true,
+      "actual_state": "OFF"
+    },
+    "ok": true
+  },
+  "new_after_duplicate": {
+    "command_id": "final-11",
+    "requested": "ON",
+    "latency_s": 0.1495,
+    "ack": {
+      "device_id": "rt-spark-01",
+      "command_id": "final-11",
+      "accepted": true,
+      "actual_state": "ON"
+    },
+    "ok": true
+  },
+  "restore": {
+    "command_id": "final-12",
+    "requested": "OFF",
+    "latency_s": 0.1232,
+    "ack": {
+      "device_id": "rt-spark-01",
+      "command_id": "final-12",
+      "accepted": true,
+      "actual_state": "OFF"
+    },
+    "ok": true
+  },
+  "invalid": [
+    {
+      "payload": {
+        "command_id": "bad-final-1",
+        "command": "TOGGLE"
+      },
+      "publish_rc": 0,
+      "ack_received": false,
+      "ok": true
+    },
+    {
+      "payload": {
+        "command_id": "bad-final-2",
+        "command": "ON",
+        "extra": 1
+      },
+      "publish_rc": 0,
+      "ack_received": false,
+      "ok": true
+    }
+  ],
+  "stats": {
+    "n": 10,
+    "min": 0.07343220710754395,
+    "median": 0.0892719030380249,
+    "max": 0.36854124069213867
+  },
+  "serial_health": [
+    "[health] t=4180s boot=rt-spark-01-692d0a30 heap=13424 hb=209155/2092/207067/325525 faults=0 reject=2 stacks=259/281/323/187 env_valid=1111 T=26.10 RH=63.50 light=5 prox=0 motion=1/0 pitch=-1.49 roll=-3.48 out=OFF",
+    "[health] t=4190s boot=rt-spark-01-692d0a30 heap=13424 hb=209655/2097/207562/326305 faults=0 reject=2 stacks=259/281/323/187 env_valid=1111 T=26.20 RH=63.40 light=3 prox=0 motion=1/0 pitch=-1.48 roll=-3.38 out=OFF"
+  ]
+}

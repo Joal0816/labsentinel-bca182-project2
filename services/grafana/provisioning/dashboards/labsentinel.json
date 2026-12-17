@@ -65,12 +65,7 @@
         "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"${bucket}\", tag: \"device_id\")",
         "refresh": 1,
         "includeAll": false,
-        "multi": false,
-        "current": {
-          "selected": true,
-          "text": "lab-sentinel-01",
-          "value": "lab-sentinel-01"
-        }
+        "multi": false
       }
     ]
   },
@@ -365,11 +360,11 @@
             {
               "type": "value",
               "options": {
-                "0": {
+                "false": {
                   "text": "Stationary",
                   "color": "green"
                 },
-                "1": {
+                "true": {
                   "text": "Movement detected",
                   "color": "orange"
                 }
@@ -390,7 +385,20 @@
             ]
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "motion_event"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "ICM20608 motion"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "showValue": "always",
@@ -440,11 +448,11 @@
                   "text": "Offline",
                   "color": "red"
                 },
-                "1": {
+                "true": {
                   "text": "Connected",
                   "color": "green"
                 },
-                "0": {
+                "false": {
                   "text": "Disconnected",
                   "color": "red"
                 }
@@ -452,7 +460,20 @@
             }
           ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "state" },
+            "properties": [{ "id": "displayName", "value": "Device link" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "wifi_connected" },
+            "properties": [{ "id": "displayName", "value": "Wi-Fi" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "mqtt_connected" },
+            "properties": [{ "id": "displayName", "value": "MQTT" }]
+          }
+        ]
       },
       "options": {
         "showValue": "always",
@@ -509,7 +530,20 @@
             }
           ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "requested_state" },
+            "properties": [{ "id": "displayName", "value": "Requested" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "actual_output" },
+            "properties": [{ "id": "displayName", "value": "Actual output" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "actual_state" },
+            "properties": [{ "id": "displayName", "value": "Acknowledged" }]
+          }
+        ]
       },
       "options": {
         "showValue": "always",
@@ -555,7 +589,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "_value"
+              "options": "Value"
             },
             "properties": [
               {
@@ -567,7 +601,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "_time"
+              "options": "Time"
             },
             "properties": [
               {
@@ -588,7 +622,7 @@
       "targets": [
         {
           "refId": "A",
-          "query": "from(bucket: \"$bucket\") |> range(start: -30d) |> filter(fn: (r) => r._measurement == \"lab_equipment\" and r.device_id == \"$device\" and r._field == \"seq\") |> last()",
+          "query": "from(bucket: \"$bucket\") |> range(start: -30d) |> filter(fn: (r) => r._measurement == \"lab_equipment\" and r.device_id == \"$device\" and r._field == \"seq\") |> last() |> drop(columns: [\"device_id\", \"group_id\", \"_measurement\", \"_field\"])",
           "rawQuery": true,
           "resultFormat": "time_series"
         }
@@ -597,7 +631,7 @@
     {
       "id": 8,
       "title": "Device state",
-      "type": "stat",
+      "type": "table",
       "datasource": {
         "type": "influxdb",
         "uid": "labsentinel-influxdb"
@@ -629,25 +663,44 @@
             }
           ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "State"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Reported (UTC)"
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "orientation": "horizontal",
-        "textMode": "value",
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "center"
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
       },
       "targets": [
         {
           "refId": "A",
-          "query": "from(bucket: \"$bucket\") |> range(start: -30d) |> filter(fn: (r) => r._measurement == \"lab_equipment\" and r.device_id == \"$device\" and r._field == \"state\") |> last()",
+          "query": "from(bucket: \"$bucket\") |> range(start: -30d) |> filter(fn: (r) => r._measurement == \"lab_equipment\" and r.device_id == \"$device\" and r._field == \"state\") |> last() |> drop(columns: [\"device_id\", \"group_id\", \"_measurement\", \"_field\"])",
           "rawQuery": true,
           "resultFormat": "time_series"
         }

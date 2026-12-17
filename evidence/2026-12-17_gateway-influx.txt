@@ -1,0 +1,73 @@
+Gateway / InfluxDB live verification — 2026-12-17
+=======================================================
+time_now_utc=2026-12-17T11:45:16.511869+00:00
+GET /healthz 200 {"ok":true,"mqtt_connected":true,"timestamp":"2026-12-17T11:45:16.552576+00:00"}
+GET /api/summary 200
+{
+  "mode": "actual",
+  "mqtt_connected": true,
+  "stale": false,
+  "last_received_at": "2026-12-17T11:45:15.952580+00:00",
+  "device": {
+    "state": "online",
+    "actual_output": "OFF",
+    "device_id": "rt-spark-01",
+    "wifi_connected": true,
+    "mqtt_connected": true,
+    "last_received_at": "2026-12-17T11:45:15.952580+00:00",
+    "boot_id": "rt-spark-01-692d0a30",
+    "seq": 647,
+    "uptime_ms": 4279628,
+    "temperature_c": 26.3,
+    "humidity_pct": 63.5,
+    "light_raw": 4,
+    "proximity_raw": 11,
+    "accel_x_g": 0.005,
+    "accel_y_g": -0.027,
+    "accel_z_g": 1.081,
+    "gyro_x_dps": -0.07,
+    "gyro_y_dps": -0.29,
+    "gyro_z_dps": -0.2,
+    "pitch_deg": -0.25,
+    "roll_deg": -1.44,
+    "motion_event": false
+  },
+  "counters": {
+    "telemetry_received": 411,
+    "sequence_gaps": 0,
+    "boot_changes": 0,
+    "rejected_payloads": 0,
+    "last_seq": 647,
+    "last_boot_id": "rt-spark-01-692d0a30"
+  }
+}
+GET /api/history?window=1h status=200 points=242
+last_history_point={"_time": "2026-12-17T11:45:16.598712+00:00", "temperature_c": 26.3, "humidity_pct": 63.5, "light_raw": 4, "proximity_raw": 11, "pitch_deg": -0.25, "roll_deg": -1.44, "motion_event": false, "actual_output": "OFF"}
+InfluxDB 2.7.12 Flux counts (last 1h)
+,result,table,_value,_field
+,_result,0,479,accel_x_g
+,_result,1,479,accel_y_g
+,_result,2,479,accel_z_g
+,_result,3,15,accepted
+,_result,4,561,actual_output
+,_result,5,15,actual_state
+,_result,6,479,boot_id
+,_result,7,17,command_id
+,_result,8,479,gyro_x_dps
+,_result,9,479,gyro_y_dps
+,_result,10,479,gyro_z_dps
+,_result,11,479,humidity_pct
+,_result,12,479,light_raw
+,_result,13,479,motion_event
+,_result,14,83,mqtt_connected
+,_result,15,479,pitch_deg
+,_result,16,479,proximity_raw
+,_result,17,578,record_type
+,_result,18,2,requested_state
+,_result,19,479,roll_deg
+,_result,20,479,seq
+,_result,21,83,state
+,_result,22,479,temperature_c
+,_result,23,479,uptime_ms
+,_result,24,83,wifi_connected
+

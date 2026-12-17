@@ -4,7 +4,7 @@ LabSentinel is an RT-Spark STM32F407 project for logging, monitoring, and contro
 
 ## Project status
 
-The Project 2 firmware implements the FreeRTOS sensor pipeline, RW007 Wi-Fi transport, MQTT telemetry/status/command/ack path, and local LED/button control on the documented RT-Spark pin map. It compiles for the STM32F407ZG compile-only profile. Sensor values that have not been read successfully are published as JSON `null`, never as zero; the AP3216C lux value stays `null` until its conversion is verified. The assigned board is currently unavailable, so physical sensor readings, Wi-Fi/MQTT delivery, upload, and reliability trials remain pending. No live values should be reported until produced by the actual board.
+The Project 2 firmware implements the FreeRTOS sensor pipeline, RW007 Wi-Fi transport, MQTT telemetry/status/command/ack path, LED-matrix status display, and local LED/button control on the verified RT-Spark Spark-1 pin map. The fitted **RT-Spark Spark-1 STM32F407ZGT6, HW V1.1** board is available and was exercised on 2026-12-17: live AHT10/AHT21, AP3216C and ICM20608 readings with controlled changes, RW007 association/DHCP, authenticated Mosquitto MQTT (including command/ack, duplicate and invalid handling), PC0 button, PF11 indicator, 19-LED matrix colours, 30-minute continuity, the gateway/InfluxDB/Grafana chain, and the actual-mode operator UI are recorded in `docs/VERIFICATION.md` and `evidence/2026-12-17_*`. Sensor values that have not been read successfully are published as JSON `null`, never as zero; the AP3216C `light_lux` value stays `null` until its conversion is calibrated against a reference meter (`light_raw` and `proximity_raw` are reported).
 
 `tools/simulate_device.py` publishes the same MQTT contract from a host so the gateway, InfluxDB, Grafana, and operator UI can be exercised without the board. Its output is labeled software-simulation data and is not hardware evidence.
 
@@ -33,6 +33,8 @@ Without the board, publish simulated contract messages with `python tools/simula
 
 The gateway and dashboards are intended for a trusted local network. Configure a broker password file and ACL before connecting hardware. Public hosting contains demo mode only and has no device secrets. Dashboard build and run details are in `frontend/README.md`.
 
+The 2026-12-17 board verification was run on a workstation without Docker installed: portable Mosquitto 2.0.15, InfluxDB 2.7.12 and Grafana 13.3.0 were run locally with the same `services/mosquitto` password file/ACL, `services/grafana/provisioning` dashboard/datasource and gateway environment. The Compose stack remains the standard reproduction path; all measured values came from the physical board.
+
 ## Public demo
 
 The interactive, demo-only dashboard is live at <https://labsentinel.vercel.app>. It uses illustrative readings and simulated controls; it does not connect to the board or local gateway.
@@ -49,13 +51,13 @@ If switching from the A record, remove it before adding the CNAME; do not publis
 
 Copy `firmware/include/secrets.example.h` to `firmware/include/secrets.h` and fill in the Wi-Fi SSID/password, broker address, group, and device ID before a hardware build. The local `secrets.h` is ignored by Git.
 
-Run `pio run` from this directory for the compile-only STM32F407ZG build. The current MCU profile is not a validated RT-Spark board definition. The ST-LINK protocol entry is required by PlatformIO's board configuration; it does not verify that the assigned board uses ST-LINK. Do not run an upload target until the exact board revision, clock, pin map, memory/linker configuration, debugger, and recovery procedure are verified and recorded in `docs/HARDWARE_INVENTORY.md`.
+Run `pio run` from this directory for the STM32F407ZG Spark-1 build; `pio run -t upload` flashes over the integrated ST-Link SWD interface (verified on HW V1.1, ST-Link VCP COM7). Board revision, clock, pin map, linker/upload and recovery details are recorded in `docs/HARDWARE_INVENTORY.md`. The PlatformIO environment/board identifier retains its historical `rt_spark_f407zg_compile_only` / `rtspark_f407zg_unverified` names for script compatibility even though the hardware profile is now verified.
 
-Serial diagnostics are off until a debug UART is confirmed: set `LABSENTINEL_CONSOLE_UART` in `secrets.h` to the verified instance (1–6). Health lines then print once per minute. The AP3216C lux value is withheld until `LABSENTINEL_LUX_VERIFIED` is defined after comparing the conversion with a reference meter.
+Serial diagnostics use USART1 (PA9/PA10) through the ST-Link VCP at 115200 8N1: set `LABSENTINEL_CONSOLE_UART 1` in `secrets.h`. Health lines print every 10 seconds with heartbeats, heap, stack headroom, live sensor values and output state. The AP3216C `light_lux` value is withheld (`null`) until `LABSENTINEL_LUX_VERIFIED` is defined after comparing the conversion with a reference meter; `light_raw` is logged and published.
 
 Run hardware-independent checks with `sh tools/run_host_tests.sh` (set `CC="zig cc"` when no host compiler is on `PATH`). Validate the firmware JSON against the gateway schemas with `python tools/check_payload_schema.py --cc "zig cc"`. Gateway tests are in `services/gateway/tests/` and run with `services/gateway/requirements-dev.txt` installed. The GitHub Actions workflow runs all of these plus both frontend builds.
 
 ## Submission evidence
 
-Fill the matrix in `docs/VERIFICATION.md` from observed tests. Store approved evidence under `evidence/`; do not put credentials, generated data, or unverified claims in the repository. The assignment PDF remains the authoritative rubric.
+The matrix in `docs/VERIFICATION.md` records observed tests with evidence links under `evidence/` (including the 2026-12-17 hardware photos, live telemetry/command logs, Grafana/UI screenshots, and 30-minute soak summary). Do not put credentials, generated data, or unverified claims in the repository. The assignment PDF remains the authoritative rubric.
 

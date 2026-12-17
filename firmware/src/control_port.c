@@ -16,11 +16,12 @@ void control_port_init(void)
 
     GPIO_InitTypeDef gpio = {0};
     gpio.Pin = INDICATOR_PIN;
-    gpio.Mode = GPIO_MODE_OUTPUT_PP;
+    /* The fitted LED is wired to 3V3 and sinks through PF11 (active low). */
+    gpio.Mode = GPIO_MODE_OUTPUT_OD;
     gpio.Pull = GPIO_NOPULL;
     gpio.Speed = GPIO_SPEED_FREQ_LOW;
     HAL_GPIO_Init(INDICATOR_PORT, &gpio);
-    HAL_GPIO_WritePin(INDICATOR_PORT, INDICATOR_PIN, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(INDICATOR_PORT, INDICATOR_PIN, GPIO_PIN_SET);
 
     gpio.Pin = BUTTON_PIN;
     gpio.Mode = GPIO_MODE_INPUT;
@@ -33,7 +34,7 @@ bool control_port_set_indicator(bool on)
 {
     if (!s_initialized) control_port_init();
     HAL_GPIO_WritePin(INDICATOR_PORT, INDICATOR_PIN,
-                      on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+                      on ? GPIO_PIN_RESET : GPIO_PIN_SET);
     return true;
 }
 

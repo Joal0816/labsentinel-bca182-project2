@@ -4,6 +4,8 @@
 #include "boot_id.h"
 #include "control_logic.h"
 #include "diag.h"
+#include "motion_detector.h"
+#include "led_matrix.h"
 #include "mqtt_client.h"
 #include "queue.h"
 #include "rw007.h"
@@ -18,6 +20,7 @@
 #include "telemetry_format.h"
 #include "task.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -50,7 +53,6 @@ typedef struct {
     UBaseType_t environment_stack_words;
     UBaseType_t control_stack_words;
     UBaseType_t communication_stack_words;
-    uint8_t hardware_unverified;
 } MonitorDiagnostics;
 
 static QueueHandle_t control_queue;
@@ -62,7 +64,8 @@ static TaskHandle_t environment_handle;
 static TaskHandle_t control_handle;
 static TaskHandle_t communication_handle;
 static TaskHandle_t health_handle;
-static volatile MonitorDiagnostics diagnostics = {.hardware_unverified = 1U};
+static TaskHandle_t display_handle;
+static volatile MonitorDiagnostics diagnostics = {0};
 static volatile IndicatorState actual_indicator = INDICATOR_OFF;
 static char last_command_id[37];
 
@@ -102,9 +105,28 @@ static void motion_task(void *argument)
     (void)argument;
     TickType_t wake = xTaskGetTickCount();
     MotionSample sample = {0};
+    MotionDetector detector;
+    motion_detector_init(&detector, 0.20f, 15.0f, 200U, 500U);
     for (;;) {
         if (sensor_port_read_motion(&sample) && sample.valid) {
-            sample.uptime_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+            const uint32_t now_ms =
+                (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+            sample.uptime_ms = now_ms;
+            if (!detector.baseline_ready) {
+                /* Learn the resting baseline only once the board is level
+                 * and still, so a reset while being handled cannot stick. */
+                if (sample.dynamic_accel_rms_g < 0.05f &&
+                    fabsf(sample.pitch_deg) <= 10.0f &&
+                    fabsf(sample.roll_deg) <= 10.0f) {
+                    motion_detector_set_baseline(&detector, sample.pitch_deg,
+                                                 sample.roll_deg);
+                }
+                sample.motion_event = false;
+            } else {
+                sample.motion_event = motion_detector_update(
+                    &detector, sample.pitch_deg, sample.roll_deg,
+                    sample.dynamic_accel_rms_g, now_ms);
+            }
             (void)xQueueOverwrite(latest_motion, &sample);
         } else {
             /* Never leave an old sample looking current after a failed read. */
@@ -115,6 +137,38 @@ static void motion_task(void *argument)
         }
         diagnostics.motion_heartbeats++;
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(20U));
+    }
+}
+
+static void display_task(void *argument)
+{
+    (void)argument;
+    TickType_t wake = xTaskGetTickCount();
+    uint8_t last_red = 0xFFU;
+    uint8_t last_green = 0xFFU;
+    uint8_t last_blue = 0xFFU;
+    for (;;) {
+        MotionSample motion = {0};
+        (void)xQueuePeek(latest_motion, &motion, 0U);
+        uint8_t red;
+        uint8_t green;
+        uint8_t blue;
+        if (!mqtt_client_connected()) {
+            red = 40U; green = 0U; blue = 0U;      /* offline */
+        } else if (motion.valid && motion.motion_event) {
+            red = 96U; green = 38U; blue = 0U;     /* motion */
+        } else if (actual_indicator == INDICATOR_ON) {
+            red = 0U; green = 16U; blue = 112U;    /* indicator ON */
+        } else {
+            red = 0U; green = 24U; blue = 0U;      /* online idle */
+        }
+        if (red != last_red || green != last_green || blue != last_blue) {
+            led_matrix_show(red, green, blue);
+            last_red = red;
+            last_green = green;
+            last_blue = blue;
+        }
+        vTaskDelayUntil(&wake, pdMS_TO_TICKS(250U));
     }
 }
 
@@ -148,11 +202,12 @@ static void control_task(void *argument)
 {
     (void)argument;
     ControlEvent event;
-    TickType_t last_button_tick = 0U;
+    bool button_stable = false;
+    bool button_candidate = false;
+    TickType_t button_candidate_since = 0U;
     for (;;) {
         const BaseType_t has_remote = xQueueReceive(control_queue, &event, pdMS_TO_TICKS(20U));
         const TickType_t now = xTaskGetTickCount();
-        const bool button_pressed = control_port_read_button();
 
         if (has_remote == pdPASS) {
             if (event.source == CONTROL_SOURCE_REMOTE) {
@@ -182,11 +237,20 @@ static void control_task(void *argument)
             }
         }
 
-        if (button_pressed && (uint32_t)(now - last_button_tick) >= pdMS_TO_TICKS(30U)) {
-            last_button_tick = now;
-            const IndicatorState next = control_button_toggle(actual_indicator);
-            if (control_port_set_indicator(next == INDICATOR_ON)) {
-                actual_indicator = next;
+        /* Debounce: the raw level must stay changed for 30 ms, and only the
+         * released-to-pressed edge toggles the output once per press. */
+        const bool raw_pressed = control_port_read_button();
+        if (raw_pressed != button_candidate) {
+            button_candidate = raw_pressed;
+            button_candidate_since = now;
+        } else if (button_candidate != button_stable &&
+                   (uint32_t)(now - button_candidate_since) >= pdMS_TO_TICKS(30U)) {
+            button_stable = button_candidate;
+            if (button_stable) {
+                const IndicatorState next = control_button_toggle(actual_indicator);
+                if (control_port_set_indicator(next == INDICATOR_ON)) {
+                    actual_indicator = next;
+                }
             }
         }
         diagnostics.control_heartbeats++;
@@ -195,12 +259,7 @@ static void control_task(void *argument)
 
 static const char *status_fault_code(void)
 {
-#ifdef RT_SPARK_HARDWARE_UNVERIFIED
-    /* The pin map and onboard modules are not yet validated on this revision. */
-    return "hardware_unverified";
-#else
     return diagnostics.sensor_faults > 0U ? "sensor_fault" : NULL;
-#endif
 }
 
 static void publish_status(void)
@@ -276,6 +335,8 @@ static void communication_task(void *argument)
 {
     (void)argument;
     bool was_connected = false;
+    bool was_wifi = false;
+    bool first_join = true;
     TickType_t last_telemetry = 0U;
     TickType_t last_status = 0U;
     TickType_t last_join = 0U;
@@ -283,15 +344,22 @@ static void communication_task(void *argument)
 
     mqtt_client_init();
     mqtt_client_set_command_handler(on_mqtt_command);
-    (void)rw007_init();
 
     for (;;) {
         rw007_poll();
         if (!rw007_connected() &&
-            (uint32_t)(xTaskGetTickCount() - last_join) >= pdMS_TO_TICKS(10000U)) {
+            (first_join ||
+             (uint32_t)(xTaskGetTickCount() - last_join) >= pdMS_TO_TICKS(10000U))) {
+            first_join = false;
             last_join = xTaskGetTickCount();
-            (void)rw007_join();
+            if (rw007_init()) {
+                (void)rw007_join();
+            }
         }
+        if (rw007_connected() && !was_wifi) {
+            printf("[WIFI] ip=%s\r\n", rw007_ip());
+        }
+        was_wifi = rw007_connected();
         mqtt_client_poll();
 
         const bool connected = mqtt_client_connected();
@@ -317,7 +385,7 @@ static void communication_task(void *argument)
         }
 
         diagnostics.communication_heartbeats++;
-        vTaskDelay(pdMS_TO_TICKS(50U));
+        vTaskDelay(pdMS_TO_TICKS(10U));
     }
 }
 
@@ -334,9 +402,14 @@ static void health_task(void *argument)
         diagnostics.communication_stack_words = uxTaskGetStackHighWaterMark(communication_handle);
         seconds++;
 #if LABSENTINEL_CONSOLE_UART
-        if ((seconds % 60U) == 0U) {
+        if ((seconds % 10U) == 0U) {
+            EnvironmentSample environment = {0};
+            MotionSample motion = {0};
+            (void)xQueuePeek(latest_environment, &environment, 0U);
+            (void)xQueuePeek(latest_motion, &motion, 0U);
             printf("[health] t=%lus boot=%s heap=%lu hb=%lu/%lu/%lu/%lu faults=%lu reject=%lu "
-                   "stacks=%u/%u/%u/%u\r\n",
+                   "stacks=%u/%u/%u/%u env_valid=%u%u%u%u T=%.2f RH=%.2f light=%u prox=%u "
+                   "motion=%u/%u pitch=%.2f roll=%.2f out=%s\r\n",
                    (unsigned long)seconds, boot_id_get(),
                    (unsigned long)diagnostics.minimum_free_heap,
                    (unsigned long)diagnostics.motion_heartbeats,
@@ -348,7 +421,16 @@ static void health_task(void *argument)
                    (unsigned)diagnostics.motion_stack_words,
                    (unsigned)diagnostics.environment_stack_words,
                    (unsigned)diagnostics.control_stack_words,
-                   (unsigned)diagnostics.communication_stack_words);
+                   (unsigned)diagnostics.communication_stack_words,
+                   (unsigned)environment.temperature_valid,
+                   (unsigned)environment.humidity_valid,
+                   (unsigned)environment.light_valid,
+                   (unsigned)environment.proximity_valid,
+                   (double)environment.temperature_c, (double)environment.humidity_pct,
+                   (unsigned)environment.light_raw, (unsigned)environment.proximity_raw,
+                   (unsigned)motion.valid, (unsigned)motion.motion_event,
+                   (double)motion.pitch_deg, (double)motion.roll_deg,
+                   indicator_name(actual_indicator));
         }
 #endif
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(1000U));
@@ -375,6 +457,7 @@ void labsentinel_tasks_start(void)
     boot_id_init(LABSENTINEL_DEVICE);
     sensor_port_init();
     control_port_init();
+    led_matrix_init();
 
     control_queue = xQueueCreate(8U, sizeof(ControlEvent));
     ack_queue = xQueueCreate(8U, sizeof(AckEvent));
@@ -390,9 +473,10 @@ void labsentinel_tasks_start(void)
     configASSERT(xTaskCreate(motion_task, "Motion", 384U, NULL, 5U, &motion_handle) == pdPASS);
     configASSERT(xTaskCreate(environment_task, "Environment", 384U, NULL, 3U, &environment_handle) == pdPASS);
     configASSERT(xTaskCreate(control_task, "Control", 384U, NULL, 4U, &control_handle) == pdPASS);
-    configASSERT(xTaskCreate(communication_task, "Communications", 768U, NULL, 2U,
+    configASSERT(xTaskCreate(communication_task, "Communications", 2048U, NULL, 2U,
                              &communication_handle) == pdPASS);
-    configASSERT(xTaskCreate(health_task, "Health", 256U, NULL, 1U, &health_handle) == pdPASS);
+    configASSERT(xTaskCreate(health_task, "Health", 640U, NULL, 1U, &health_handle) == pdPASS);
+    configASSERT(xTaskCreate(display_task, "Display", 384U, NULL, 1U, &display_handle) == pdPASS);
     vTaskStartScheduler();
     for (;;) { __NOP(); }
 }

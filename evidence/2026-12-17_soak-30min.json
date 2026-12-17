@@ -1,0 +1,35 @@
+{
+  "wall_seconds": 1841.8,
+  "telemetry_count": 367,
+  "boot_ids": [
+    "rt-spark-01-692d0a30"
+  ],
+  "first_seq": 238,
+  "last_seq": 604,
+  "seq_gaps": [],
+  "first_uptime_ms": 2233391,
+  "last_uptime_ms": 4064504,
+  "span_seconds": 1831.1,
+  "expected_telemetry_from_uptime": 367,
+  "received_vs_expected": "367/367",
+  "status_count": 62,
+  "status_states": [
+    "online"
+  ],
+  "status_last": {
+    "device_id": "rt-spark-01",
+    "state": "online",
+    "wifi_connected": true,
+    "mqtt_connected": true,
+    "actual_output": "OFF"
+  },
+  "ack_count": 0,
+  "health_line_count": 184,
+  "health_last": "[health] t=4060s boot=rt-spark-01-692d0a30 heap=13424 hb=203155/2032/201121/316193 faults=0 reject=0 stacks=259/281/323/187 env_valid=1111 T=26.30 RH=62.70 light=5 prox=0 motion=1/0 pitch=-1.37 roll=-3.43 out=OFF",
+  "resets_seen_in_health": [
+    "rt-spark-01-692d0a30"
+  ],
+  "serial_lines_total": 184,
+  "serial_errors": [],
+  "serial_non_health_last": []
+}

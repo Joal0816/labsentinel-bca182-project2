@@ -1,0 +1,35 @@
+Command response, duplicate and invalid payload trials — 2026-12-17
+===================================================================
+Board: RT-Spark Spark-1 HW V1.1, boot_id rt-spark-01-692d0a30, output OFF
+before trial. Broker: authenticated Mosquitto 2.0.15 with repository ACL.
+Machine record: evidence/2026-12-17_command-trials.json
+
+Ten command-response trials (QoS 1 command; ack timestamp - publish timestamp):
+  trial 01 ON  latency 0.102 s  ack {"accepted":true,"actual_state":"ON"}
+  trial 02 OFF latency 0.087 s  ack {"accepted":true,"actual_state":"OFF"}
+  trial 03 ON  latency 0.079 s  ack {"accepted":true,"actual_state":"ON"}
+  trial 04 OFF latency 0.090 s  ack {"accepted":true,"actual_state":"OFF"}
+  trial 05 ON  latency 0.089 s  ack {"accepted":true,"actual_state":"ON"}
+  trial 06 OFF latency 0.091 s  ack {"accepted":true,"actual_state":"OFF"}
+  trial 07 ON  latency 0.073 s  ack {"accepted":true,"actual_state":"ON"}
+  trial 08 OFF latency 0.088 s  ack {"accepted":true,"actual_state":"OFF"}
+  trial 09 ON  latency 0.106 s  ack {"accepted":true,"actual_state":"ON"}
+  trial 10 OFF latency 0.369 s  ack {"accepted":true,"actual_state":"OFF"}
+  Result: 10/10 accepted with matching actual state.
+  Latency min 0.073 s, median 0.089 s, max 0.369 s
+  Targets: median < 1 s and max < 2 s -> pass.
+
+Duplicate command ID:
+  Re-sent command_id "final-10" requesting ON while actual state was OFF.
+  Ack: {"command_id":"final-10","accepted":true,"actual_state":"OFF"}
+  latency 0.087 s; output did not toggle and actual state stayed OFF.
+  A new command "final-11" ON then "final-12" OFF were accepted afterward
+  (0.150 s / 0.123 s) and restored output OFF.
+
+Invalid payloads:
+  {"command_id":"bad-final-1","command":"TOGGLE"}
+  {"command_id":"bad-final-2","command":"ON","extra":1}
+  No acknowledgements were published for either command.
+  Serial health after invalid commands: reject=2, faults=0, out=OFF;
+  invalid commands did not change state or reach the control task.
+  Next health line: ... reject=2 ... motion=1/0 ... out=OFF

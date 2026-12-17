@@ -27,7 +27,9 @@ HTTP. It never connects to Mosquitto or InfluxDB directly.
   "stale": false,
   "last_received_at": "2026-12-10T08:00:00+00:00",
   "device": {
-    "device_id": "lab-sentinel-01",
+    "device_id": "rt-spark-01",
+    "boot_id": "rt-spark-01-1a2b3c4d",
+    "seq": 119,
     "state": "online",
     "actual_output": "OFF",
     "temperature_c": 24.7,
@@ -35,8 +37,7 @@ HTTP. It never connects to Mosquitto or InfluxDB directly.
     "light_raw": 420,
     "light_lux": null,
     "proximity_raw": 12,
-    "motion_event": false,
-    "fault_code": "hardware_unverified"
+    "motion_event": false
   },
   "counters": {
     "telemetry_received": 120,
@@ -44,7 +45,7 @@ HTTP. It never connects to Mosquitto or InfluxDB directly.
     "boot_changes": 0,
     "rejected_payloads": 0,
     "last_seq": 119,
-    "last_boot_id": "lab-sentinel-01-1a2b3c4d"
+    "last_boot_id": "rt-spark-01-1a2b3c4d"
   }
 }
 ```
@@ -52,6 +53,7 @@ HTTP. It never connects to Mosquitto or InfluxDB directly.
 - Sensor fields that were not read are `null`, never `0`.
 - `stale` is true when the last device report is older than 15 seconds or absent.
 - `device.state` comes from the retained status message; `offline` after the Last Will.
+- `device.fault_code` is optional and appears as `sensor_fault` only after a sensor read failure; it is absent when all reads and status are healthy.
 
 ### `GET /api/history?window=1h|6h|24h|7d`
 

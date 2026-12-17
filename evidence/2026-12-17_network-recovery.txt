@@ -1,0 +1,32 @@
+Network outage and recovery trial — 2026-12-17
+==============================================
+Board: RT-Spark Spark-1 STM32F407ZGT6 HW V1.1, boot_id rt-spark-01-c17f8c8a.
+Raw logger capture: evidence/2026-12-17_network-recovery.jsonl
+(MQTT telemetry/status + serial health lines)
+
+Procedure:
+  1. Board online, output OFF, telemetry normal.
+  2. Local Mosquitto broker intentionally stopped while the board and Wi-Fi
+     AP stayed powered.
+  3. User pressed Key0/PC0 once during the outage.
+  4. Broker restarted; no firmware reflash and no board reset.
+
+Observed:
+  - Sensing continued during the broker outage. Serial health lines at
+    t=60/70/80/90/100/110/120 s show valid AHT10/AP3216C/ICM20608 readings,
+    heartbeats and faults=0; the same boot_id stayed alive.
+  - User pressed Key0 during the outage while the broker was down; the
+    matrix stayed red (offline; confirmed by user) and the serial health line
+    showed out=ON at t=70/80/90/100/110/120 s. Local control worked offline.
+  - Broker restarted; board MQTT retry (5 s interval) reconnected without
+    reflashing:
+      serial: [MQTT] connected
+      status: {"state":"online","wifi_connected":true,"mqtt_connected":true,
+               "actual_output":"ON"}
+      telemetry resumed with the same boot_id and actual_output="ON".
+      seq went ... 5 (before outage) -> 7 (after reconnect); one telemetry
+      publish (seq 6) was lost while the TCP transport was down. This is the
+      documented missing-interval behavior: gateway counts a sequence gap
+      instead of replaying fabricated data.
+  - Task health continued: faults=0, reject=0, stacks healthy; heartbeat
+    counters advanced through the outage.
