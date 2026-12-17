@@ -182,10 +182,10 @@ All software checks and hardware tests below were rerun or captured on 2026-12-1
 | Ten command-response trials | 10 alternating ON/OFF commands | 10/10 accepted; min 0.073 s, median 0.089 s, max 0.369 s (targets median <1 s, max <2 s) |
 | Thirty-minute continuity | Continuous MQTT telemetry + serial health soak | 367/367 expected telemetry over 1,831.1 s uptime span (360 per 30 min) at 5 s cadence; seq 238–604, 0 gaps, 1 boot_id, 62 online statuses, 184 health lines, faults=0, reject=0, heap 13,424 B, no resets/timeouts (`evidence/2026-12-17_soak-30min.txt/.json/.jsonl`) |
 | Operator UI live | Chromium actual mode against local gateway | Gateway connected / all systems reporting / live values; Turn on → “Device acknowledged on · actual state verified.” with ACTUAL STATE ON; Turn off restored OFF (`evidence/2026-12-17_operator-ui_actual-live.png`, `evidence/2026-12-17_operator-ui_actual-ack.png`); earlier demo/offline/responsive/reduced-motion checks remain in `evidence/2026-12-10_*` |
+| CI workflow | GitHub Actions on push of commit `1500437` | Pass, run `50047878169` on 2026-12-17: all six jobs (firmware, host-tests, payload-contract, dashboard, gateway, frontend) passed; only Node 20 deprecation annotations (<https://github.com/Joal0816/labsentinel-bca182-project2/actions/runs/50047878169>) |
 
 ### Still pending / limits
 
-- **CI workflow first run:** the GitHub Actions workflow includes the build, host tests, payload schema, gateway tests and both frontend builds; all six pass locally on 2026-12-17 but the workflow has not yet been exercised on GitHub (no push/CI run was requested).
 - **AP3216C `light_lux`:** intentionally `null`; reference-meter calibration is still required before defining `LABSENTINEL_LUX_VERIFIED`. Raw light/proximity counts are reported.
 - **Optional modules:** ST7789 colour LCD, audio/buzzer, RTC, SPI flash and microSD are fitted/documented on Spark-1 but not driven by this build; the 19-LED matrix is driven with status colours.
 - **Bench environment:** Docker was unavailable on the verification workstation; portable Mosquitto/InfluxDB/Grafana copies were run with the repository configuration and a local TCP relay (Windows firewall without elevation). This is recorded in `docs/VERIFICATION.md` and `evidence/README.md`.
