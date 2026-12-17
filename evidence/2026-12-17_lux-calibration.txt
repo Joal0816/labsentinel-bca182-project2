@@ -1,0 +1,40 @@
+AP3216C lux calibration trial — 2026-12-17
+=========================================
+
+Reference pair (user, phone Lux Meter app beside board sensor):
+  STM32 LCD LIGHT CNT (ALS raw) = 390
+  Phone Lux Meter app          = 180 lx
+
+Conversion:
+  Datasheet default 0.35 lx/count would give 390 * 0.35 = 136.5 lx.
+  Zero-origin linear calibration from the reference pair:
+      180 lx / 390 counts = 6/13 lx/count = 0.461538 lx/count.
+  Firmware (firmware/src/sensors.c) computes:
+      light_lux_x10 = round_nearest(raw_light * 60, 13)
+  so raw 390 -> 180.0 lx and raw 408 -> 188.3 lx.
+
+Live hardware verification after flashing the calibrated build
+(reset on COM7, boot through first 10 s health line):
+rtc: LSE ready (2026-12-17T15:51:28Z)
+storage: W25Q64 8MB JEDEC=EF4017
+storage: boot#18 slot=17 previous=rt-spark-01-db9e449c
+storage: TF card detect=absent
+storage: TF card init failed (err=0x00000004)
+sensors: aht10=1/1 ap3216c=1/1 icm20608=1/1 (found/ready)
+es8388: configured=1
+display: ST7789 240x240 ready
+[WIFI] ip=192.168.1.6
+[health] t=10s boot=rt-spark-01-7278ac1f rtc=2026-12-17T15:51:42Z heap=10664 hb=660/7/652/756/2609 faults=0 reject=0 stacks=259/267/323/208/217/408 env_valid=1111 T=31.80 RH=78.00 light=408 lux=188.30 prox=11 motion=1/0 pitch=4.16 roll=12.20 out=OFF beeps=1
+
+Check: raw 408 -> reported lux 188.30; expected round(408 * 60 / 13) / 10 = 188.30.
+Reference point: raw 390 -> 180.00 lx.
+
+Firmware configuration:
+  LABSENTINEL_LUX_VERIFIED is defined in secrets.example.h (tracked) and the
+  local ignored secrets.h, enabling light_lux publication in telemetry.
+  Host payload-schema checks validate both the withheld (`light_lux: null`)
+  and verified (`light_lux: 179.20`) telemetry cases against the gateway
+  schema. Single reference point uses the consumer phone lux meter; spectral
+  and placement uncertainty of that reference is recorded as a limitation.
+
+TF/microSD card: none available during this trial (detect=absent).

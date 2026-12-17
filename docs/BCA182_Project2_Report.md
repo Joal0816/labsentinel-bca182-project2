@@ -2,7 +2,7 @@
 
 **Course:** BCA182 Embedded Systems Programming  
 **Project:** Project 2 — RT-Spark (Spark-1) STM32F407ZGT6  
-**Status:** Software path implemented and verified on the physical RT-Spark Spark-1 HW V1.1 board on 2026-12-17, with optional ST7789 LCD, buzzer, ES8388/I2S3 audio meter, internal LSE RTC and W25Q64 SPI-flash boot log integrated; microSD card read and AP3216C lux reference calibration remain pending.
+**Status:** Software path implemented and verified on the physical RT-Spark Spark-1 HW V1.1 board on 2026-12-17, with optional ST7789 LCD, buzzer, ES8388/I2S3 audio meter, internal LSE RTC, calibrated AP3216C lux and W25Q64 SPI-flash boot log integrated; microSD card read remains pending a card.
 
 ## 1. Application problem
 
@@ -45,7 +45,7 @@ The actual RT-Spark Spark-1 board is available (STM32F407ZGT6 package, PCB silks
 |---|---|---|---|
 | RT-Spark STM32F407ZGT6 | Target MCU | STM32Cube, FreeRTOS, PlatformIO Spark-1 profile; HSE 8 MHz PLL -> 168 MHz; ST-Link SWD | Verified; DEV_ID 0x413, 1 MiB flash, HW V1.1 |
 | AHT10/AHT21 | Temperature/humidity | Soft I2C3: SCL PE0, SDA PE1, address `0x38` | Verified; breathing raised RH 62.1 -> 66.1 % |
-| AP3216C | Light/proximity | Soft I2C2: SCL PF1, SDA PF0, address `0x1E` | Verified raw counts/proximity; lux withheld pending reference calibration |
+| AP3216C | Light/proximity | Soft I2C2: SCL PF1, SDA PF0, address `0x1E` | Verified raw counts/proximity; lux calibrated 2026-12-17 (phone 180 lx at raw 390 counts → 6/13 lx/count; live raw 408 → 188.30 lx) |
 | ICM20608 | Accel/gyro, motion event | Soft I2C2: SCL PF1, SDA PF0, address `0x68`, WHO_AM_I `0xAF` | Verified; tilt -23.2 deg asserted event, level cleared it |
 | RW007 Wi-Fi | MQTT transport | SPI2: SCK PB13, MISO PC2, MOSI PC3, CS PF10, RST PG15, INT PG11 | Verified join/DHCP/MAC; MQTT over TCP |
 | User button | Local indicator toggle | PC0, active-low, pull-up, 30 ms debounce | Verified (two user presses toggled ON/OFF) |
@@ -111,10 +111,10 @@ Implementation details:
 Example telemetry:
 
 ```json
-{"device_id":"rt-spark-01","boot_id":"rt-spark-01-1a2b3c4d","seq":42,"uptime_ms":210000,"temperature_c":24.80,"humidity_pct":51.20,"light_raw":320,"light_lux":null,"proximity_raw":7,"accel_x_g":0.012,"accel_y_g":-0.004,"accel_z_g":0.998,"gyro_x_dps":0.15,"gyro_y_dps":-0.08,"gyro_z_dps":0.03,"pitch_deg":-0.69,"roll_deg":-0.23,"motion_event":false,"actual_output":"OFF"}
+{"device_id":"rt-spark-01","boot_id":"rt-spark-01-1a2b3c4d","seq":42,"uptime_ms":210000,"temperature_c":24.80,"humidity_pct":51.20,"light_raw":390,"light_lux":180.00,"proximity_raw":7,"accel_x_g":0.012,"accel_y_g":-0.004,"accel_z_g":0.998,"gyro_x_dps":0.15,"gyro_y_dps":-0.08,"gyro_z_dps":0.03,"pitch_deg":-0.69,"roll_deg":-0.23,"motion_event":false,"actual_output":"OFF"}
 ```
 
-`boot_id` is regenerated from the STM32 RNG on each boot. `light_lux` stays `null` until the AP3216C conversion is checked against a reference and `LABSENTINEL_LUX_VERIFIED` is defined; `light_raw` is the unrounded ALS count.
+`boot_id` is regenerated from the STM32 RNG on each boot. `light_lux` is published when `LABSENTINEL_LUX_VERIFIED` is defined using the calibrated zero-origin 6/13 lx/count scale (phone reference 180 lx at raw 390 counts); with the flag disabled telemetry sends `light_lux:null`. `light_raw` is the unrounded ALS count and a failed read sends both fields as `null`.
 
 ## 6. InfluxDB and Grafana
 
@@ -135,7 +135,7 @@ Dashboard requirements:
 | Ambient temperature | AHT10 | 2 s | `temperature_c` |
 | Relative humidity | AHT10 | 2 s | `humidity_pct` |
 | Ambient light (raw ALS counts) | AP3216C | 2 s | `light_raw` |
-| Light in lux (withheld until calibrated) | AP3216C | 2 s | `light_lux` |
+| Light in lux (calibrated phone reference) | AP3216C | 2 s | `light_lux` |
 | Proximity count | AP3216C | 2 s | `proximity_raw` |
 | Acceleration X/Y/Z (g) | ICM20608 | 50 Hz read, latest sample at publish | `accel_x_g`, `accel_y_g`, `accel_z_g` |
 | Angular rate X/Y/Z (deg/s) | ICM20608 | 50 Hz read | `gyro_x_dps`, `gyro_y_dps`, `gyro_z_dps` |
@@ -168,7 +168,7 @@ All software checks and hardware tests below were rerun or captured on 2026-12-1
 
 | Check | Command / condition | Result (2026-12-17) |
 |---|---|---|
-| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass; RAM 66,240 / 131,072 B, flash 129,632 / 1,048,576 B (`evidence/firmware-build.txt`) |
+| Firmware compile | `pio run -e rt_spark_f407zg_compile_only` | Pass; RAM 66,240 / 131,072 B, flash 129,656 / 1,048,576 B (`evidence/firmware-build.txt`) |
 | Fresh build without local secrets | rename `secrets.h`, run `pio run` | Pass via `secrets.example.h` fallback; RAM 66,036 B, flash 127,528 B (`evidence/firmware-build-no-secrets.txt`) |
 | Host logic checks | `CC="zig cc" sh tools/run_host_tests.sh` | Pass (`evidence/host-tests.txt`) |
 | Firmware payload contract | `tools/check_payload_schema.py --cc "zig cc"` | Pass (`evidence/payload-schema.txt`) |
@@ -178,7 +178,8 @@ All software checks and hardware tests below were rerun or captured on 2026-12-1
 | Float/console symbols | `arm-none-eabi-nm firmware.elf` | `_printf_float` and `_write` linked (`evidence/firmware-symbols.txt`) |
 | Board identity, clock and pin inventory | Photos, SWD reads, ST-Link upload, boot I2C scan | Spark-1 HW V1.1; DEV_ID `0x413`, 1 MiB flash; HSE 8 MHz PLL -> 168 MHz; ST-Link upload/verify OK; I2C `0x10/0x1E/0x68` and `0x38`; boot scan `aht10=1/1 ap3216c=1/1 icm20608=1/1` (`evidence/2026-12-17_board_front.png`, `evidence/2026-12-17_board_back.png`, `evidence/2026-12-17_board-identity.txt`) |
 | AHT10/AHT21 controlled change | User breathed gently on sensor | RH 62.1–62.8 % → 65.3/65.4/66.1 % peak, T 27.2 → 27.3 °C, then decayed; relative change only, no reference chamber (`evidence/2026-12-17_hardware-trial.txt/.jsonl`) |
-| AP3216C light/proximity | User covered/uncovered optical sensor | light_raw 12–15 → 0 → 30; proximity_raw 0–6 → 386/82/1023 → 0; `light_lux` stays null (`evidence/2026-12-17_hardware-trial.*`) |
+| AP3216C light/proximity | User covered/uncovered optical sensor | light_raw 12–15 → 0 → 30; proximity_raw 0–6 → 386/82/1023 → 0; `light_lux` withheld during that trial and later calibrated (`evidence/2026-12-17_hardware-trial.*`) |
+| AP3216C lux calibration | Phone Lux Meter reference beside board sensor | 180 lx at raw 390 counts → 6/13 lx/count (datasheet 0.35 would give 136.5 lx); `LABSENTINEL_LUX_VERIFIED` enabled; live boot after flash raw 408 → `lux=188.30` matching formula (`evidence/2026-12-17_lux-calibration.txt`) |
 | ICM20608 motion | Stationary baseline, tilt, level | pitch ~0/roll ~-1.9°, event false; tilt pitch -23.2°/roll 8.3°, event true; level -3.91/-3.61°, event false; detector 15°/0.20 g, 200 ms assert/500 ms clear (`evidence/2026-12-17_hardware-trial.*`) |
 | Button + indicator + matrix | Two user Key0 presses; visual confirmation | OFF → ON → OFF; blue PF11 LED ON/OFF; 19-LED matrix green idle / blue ON / amber motion / red offline; user-confirmed (`evidence/2026-12-17_hardware-trial.txt`, `evidence/2026-12-17_network-recovery.txt`) |
 | MQTT to InfluxDB/Grafana | Live authenticated Mosquitto 2.0.15 + gateway + InfluxDB 2.7.12 + Grafana 13.3.0 | Gateway `/api/summary` live, `/api/history` 242 points, Influx field counts 479 samples/field, 83 status field samples, Grafana dashboard auto-selected `rt-spark-01` and rendered live panels (`evidence/2026-12-17_gateway-influx.txt`, `evidence/2026-12-17_grafana-dashboard*.png`) |
@@ -193,21 +194,21 @@ All software checks and hardware tests below were rerun or captured on 2026-12-1
 | Optional RTC | LSE set/query/persist | `TIME <epoch>` set `2026-12-17T12:48:55Z`, `TIME?` valid; reset boot `rtc: LSE ready (2026-12-17T12:49:03Z)` (`evidence/2026-12-17_optional-modules-trial.txt`) |
 | Optional SPI flash | W25Q64 boot log | Probe `W25Q64 8MB JEDEC=EF4017`; boot#8→boot#9 append with `previous=rt-spark-01-8ba9aa7b` matching boot-8 health boot ID (`evidence/2026-12-17_optional-modules-trial.txt`) |
 | Optional microSD/TF | Card detect/probe/read | No card available: `TF card detect=absent`, `TF card init failed (err=0x00000004)`; read probe pending card |
-| Optional-lux calibration | Reference meter comparison | No reference meter readings; `light_raw` remains live, `light_lux` stays `null`; `LABSENTINEL_LUX_VERIFIED` not defined |
 
 ### Still pending / limits
 
-- **AP3216C `light_lux`:** intentionally `null`; reference-meter calibration is still required before defining `LABSENTINEL_LUX_VERIFIED`. Raw light/proximity counts are reported.
-- **Optional modules:** ST7789 colour LCD, buzzer, ES8388/I2S3 audio meter, internal LSE RTC and W25Q64 boot log are integrated and verified above. The microSD/TF socket has no card available (detect=absent), so card read remains pending; RGB/IR modules are not driven. The core 30-minute soak/MQTT/UI evidence was captured before these optional modules were added; the optional build was verified through boot, health, RTC, SPI flash, buzzer/audio, LCD and Wi-Fi join.
+- **Optional microSD/TF:** the socket has no card available (detect=absent), so card read remains pending. RGB/IR modules are not driven.
+- **AP3216C reference limitation:** lux is calibrated from a single consumer phone Lux Meter pair (180 lx at raw 390 counts; zero-origin 6/13 lx/count); phone spectral response and sensor placement are not lab-grade, documented in `evidence/2026-12-17_lux-calibration.txt`.
+- **Core soak scope:** ST7789 LCD, buzzer, ES8388/I2S3 audio meter, internal LSE RTC, calibrated AP3216C lux and W25Q64 boot log are integrated and verified above. The core 30-minute soak/MQTT/UI evidence was captured before these optional modules were added; the optional build was verified through boot, health, RTC, SPI flash, buzzer/audio, LCD, calibrated lux and Wi-Fi join.
 - **Bench environment:** Docker was unavailable on the verification workstation; portable Mosquitto/InfluxDB/Grafana copies were run with the repository configuration and a local TCP relay (Windows firewall without elevation). This is recorded in `docs/VERIFICATION.md` and `evidence/README.md`.
 
 ## 9. Limitations and exclusions
 
 - The fitted RT-Spark Spark-1 HW V1.1 board was verified on 2026-12-17 (SWD ID/clock, pin map, upload, sensors, Wi-Fi/MQTT, outputs and reliability). The PlatformIO board/environment identifiers keep their historical `rtspark_f407zg_unverified` / `rt_spark_f407zg_compile_only` names for script compatibility; the inventory records the verified HW V1.1 mapping.
-- The ST7789 colour LCD, PB0 buzzer, ES8388/I2S3 audio meter, internal LSE RTC and W25Q64 boot-log storage are driven and verified as above. The 19-LED matrix is driven with status colours (no scrolling text/graphics); RGB/IR modules are not driven. The microSD/TF read probe is present but no card was available; AP3216C lux remains uncalibrated.
+- The ST7789 colour LCD, PB0 buzzer, ES8388/I2S3 audio meter, internal LSE RTC, calibrated AP3216C lux and W25Q64 boot-log storage are driven and verified as above. The 19-LED matrix is driven with status colours (no scrolling text/graphics); RGB/IR modules are not driven. The microSD/TF read probe is present but no card was available.
 - The public dashboard is demo-only. Actual mode is local and requires the gateway, broker, InfluxDB, Grafana, and the physical board. Docker was not installed on the verification workstation, so portable Mosquitto 2.0.15, InfluxDB 2.7.12 and Grafana 13.3.0 were run with the repository configuration; the Compose files remain the standard reproduction path.
 - Serial diagnostics require `LABSENTINEL_CONSOLE_UART 1` (verified USART1 PA9/PA10 via the ST-Link VCP, 115200 8N1); with `0`, newlib discards `printf` output. Health output is every 10 s and prints floats (`-u _printf_float` linked); USART1 RX accepts `TIME <epoch>`, `TIME?`, and `BEEP`. The RTC is host-set UTC and preserves time across MCU reset while backup power remains; gateway receipt time remains the authoritative telemetry timestamp.
-- AP3216C `light_lux` is withheld (`null`) until the conversion is calibrated against a reference meter; `light_raw` and `proximity_raw` are reported and were exercised with cover/uncover trials. The AHT10/AHT21 trial used breathing as a relative reference, not a calibrated chamber.
+- AP3216C `light_lux` uses the calibrated 6/13 lx/count scale from the single phone reference; `light_raw` and `proximity_raw` are reported and were exercised with cover/uncover trials. The AHT10/AHT21 trial used breathing as a relative reference, not a calibrated chamber.
 - `tools/simulate_device.py` exercises the software path with synthetic contract messages. Those values are not hardware evidence and are never written to the public demo.
 - The client-facing UI was verified in Chromium on the local gateway; public hosting remains demo-only.
 

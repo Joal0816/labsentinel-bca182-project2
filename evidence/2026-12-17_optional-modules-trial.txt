@@ -102,4 +102,4 @@ previous_boot_id_matches_boot1=yes
 === PHYSICAL CONFIRMATION (user, 2026-12-17) ===
 LCD dashboard: user reported looks correct/readable (values and layout).
 TF/microSD card: none available; boot reports detect=absent (no block-0 read test).
-Lux calibration: no reference lux readings supplied; light_lux remains null in firmware.
+Lux calibration: no reference lux readings supplied during this trial; later calibrated separately in evidence/2026-12-17_lux-calibration.txt (phone 180 lx at raw 390 counts).

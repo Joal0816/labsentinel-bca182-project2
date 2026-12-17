@@ -41,6 +41,12 @@ int main(void)
     if (length < 0) return 1;
     printf("%s\n", buffer);
 
+    TelemetryData verified = telemetry;
+    verified.publish_lux = true;
+    length = telemetry_format_json(buffer, sizeof(buffer), &verified);
+    if (length < 0) return 1;
+    printf("%s\n", buffer);
+
     length = status_format_json(buffer, sizeof(buffer), "rt-spark-01", "online",
                                 true, true, "OFF", "hardware_unverified");
     if (length < 0) return 1;

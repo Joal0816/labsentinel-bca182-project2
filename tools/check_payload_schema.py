@@ -41,16 +41,20 @@ def main() -> int:
         output = subprocess.run([str(binary)], check=True, capture_output=True,
                                 text=True).stdout
     lines = [line for line in output.splitlines() if line.strip()]
-    if len(lines) != 3:
-        print(f"expected 3 payloads, got {len(lines)}", file=sys.stderr)
+    if len(lines) != 4:
+        print(f"expected 4 payloads, got {len(lines)}", file=sys.stderr)
         return 1
 
     telemetry = Telemetry.model_validate(json.loads(lines[0]))
-    status = DeviceStatus.model_validate(json.loads(lines[1]))
-    ack = CommandAck.model_validate(json.loads(lines[2]))
+    telemetry_lux = Telemetry.model_validate(json.loads(lines[1]))
+    status = DeviceStatus.model_validate(json.loads(lines[2]))
+    ack = CommandAck.model_validate(json.loads(lines[3]))
 
     assert telemetry.light_lux is None, "unverified lux must be null"
     assert telemetry.light_raw == 512
+    assert telemetry_lux.light_lux is not None
+    assert abs(telemetry_lux.light_lux - 179.2) < 0.01
+    assert telemetry_lux.light_raw == 512
     assert status.state == "online"
     assert ack.accepted is True
     print("Firmware payload schema checks passed.")

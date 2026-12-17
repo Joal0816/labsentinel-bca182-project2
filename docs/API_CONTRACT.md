@@ -35,7 +35,7 @@ HTTP. It never connects to Mosquitto or InfluxDB directly.
     "temperature_c": 24.7,
     "humidity_pct": 51.2,
     "light_raw": 420,
-    "light_lux": null,
+    "light_lux": 193.85,
     "proximity_raw": 12,
     "motion_event": false
   },

@@ -518,7 +518,7 @@ static void health_task(void *argument)
             (void)xQueuePeek(latest_motion, &motion, 0U);
             printf("[health] t=%lus boot=%s rtc=%s heap=%lu hb=%lu/%lu/%lu/%lu/%lu "
                    "faults=%lu reject=%lu stacks=%u/%u/%u/%u/%u/%u env_valid=%u%u%u%u "
-                   "T=%.2f RH=%.2f light=%u prox=%u motion=%u/%u pitch=%.2f roll=%.2f "
+                   "T=%.2f RH=%.2f light=%u lux=%.2f prox=%u motion=%u/%u pitch=%.2f roll=%.2f "
                    "out=%s beeps=%lu\r\n",
                    (unsigned long)seconds, boot_id_get(), rtc_text,
                    (unsigned long)diagnostics.minimum_free_heap,
@@ -540,7 +540,8 @@ static void health_task(void *argument)
                    (unsigned)environment.light_valid,
                    (unsigned)environment.proximity_valid,
                    (double)environment.temperature_c, (double)environment.humidity_pct,
-                   (unsigned)environment.light_raw, (unsigned)environment.proximity_raw,
+                   (unsigned)environment.light_raw, (double)environment.light_lux,
+                   (unsigned)environment.proximity_raw,
                    (unsigned)motion.valid, (unsigned)motion.motion_event,
                    (double)motion.pitch_deg, (double)motion.roll_deg,
                    indicator_name(actual_indicator),

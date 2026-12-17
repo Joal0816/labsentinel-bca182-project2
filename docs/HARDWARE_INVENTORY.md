@@ -1,6 +1,6 @@
 # Hardware Inventory and Bring-up Record
 
-**Status: VERIFIED on the fitted RT-Spark Spark-1 board, HW V1.1 (2026-12-17) for the core system and optional LCD, buzzer, audio meter, RTC and SPI flash; microSD card read and AP3216C lux calibration remain pending a card/reference.**
+**Status: VERIFIED on the fitted RT-Spark Spark-1 board, HW V1.1 (2026-12-17) for the core system and optional LCD, buzzer, audio meter, RTC, calibrated AP3216C lux and SPI flash; microSD card read remains pending a card.**
 Photographs: `evidence/2026-12-17_board_front.png` (front silkscreen
 "RT-Spark 星火①号") and `evidence/2026-12-17_board_back.png` (back silkscreen
 "HW: V1.1", "24/23", www.rt-thread.org). Register, SWD, boot-scan and live-test
@@ -10,9 +10,9 @@ details are in `evidence/2026-12-17_board-identity.txt`.
 |---|---|---|---|
 | RT-Spark STM32F407ZGT6 | Firmware target | Spark-1 HW V1.1; ST-Link SWD DPIDR `0x2ba01477`, DBGMCU_IDCODE `0x101f6413` (DEV_ID `0x413`, 1 MiB flash); HSE 8 MHz PLL -> 168 MHz (RCC reads `0x07405408`/`0x0000940a`); upload/verify over ST-Link verified | Verified |
 | AHT10/AHT21 | Temperature and relative humidity | Soft I2C3: SCL PE0, SDA PE1, address `0x38`; AHT21 NACKs AHT10 normal-mode command but measures; live T 26.5-27.6 °C, RH 57-67 %; breathing raised RH 62.1 -> 66.1 % | Verified |
-| AP3216C | Ambient light and proximity | Soft I2C2: SCL PF1, SDA PF0, address `0x1E`; live `light_raw` 12-15 baseline, cover 0, uncover 30; `proximity_raw` 0 baseline, cover 386/1023, uncover 0; `light_lux` stays null until calibrated against a reference meter | Verified (raw + proximity); lux withheld |
+| AP3216C | Ambient light and proximity | Soft I2C2: SCL PF1, SDA PF0, address `0x1E`; live `light_raw` 12-15 baseline, cover 0, uncover 30; `proximity_raw` 0 baseline, cover 386/1023, uncover 0; calibrated 2026-12-17: phone Lux Meter 180 lx at raw 390 counts → 6/13 lx/count; live check raw 408 → `lux=188.30` (`evidence/2026-12-17_lux-calibration.txt`) | Verified (raw, proximity, calibrated lux) |
 | ICM20608 | Acceleration/gyroscope and fixture movement | Soft I2C2: SCL PF1, SDA PF0, address `0x68`; WHO_AM_I `0xAF`; live pitch/roll and g/dps; tilt to -23.2° pitch set `motion_event` true, level cleared it; detector 15°/0.20 g, 200 ms assert, 500 ms clear | Verified |
-| RW007 Wi-Fi module | MQTT transport | SPI2: SCK PB13, MISO PC2, MOSI PC3, CS PF10, RST PG15, INT PG11; joins the configured 2.4 GHz WPA2-Personal AP (SSID/password in ignored `secrets.h`), MAC `FC:58:4A:A6:E5:06`, DHCP `192.168.1.210`, MQTT/TCP verified | Verified |
+| RW007 Wi-Fi module | MQTT transport | SPI2: SCK PB13, MISO PC2, MOSI PC3, CS PF10, RST PG15, INT PG11; MAC `FC:58:4A:A6:E5:06`; joined bench AP (DHCP `192.168.1.210`) and home `PLDT_2.4GHZ` (DHCP `192.168.1.6`) on 2026-12-17; MQTT/TCP verified | Verified |
 | User button | Local indicator toggle | PC0, input pull-up, active low; 30 ms debounce, one toggle per press; two user presses toggled output ON then OFF | Verified |
 | User indicator LED | Remote ON/OFF output and status | PF11 on GPIOF, common-anode/active low, open-drain output, default OFF (high); user confirmed blue LED ON/OFF | Verified |
 | ES8388 audio codec | Onboard microphone capture and level/frequency meter | I2C2 address `0x10`; I2S3 PC7/PA15/PB3/PB5/PB4; DMA1 Streams 0/5; 16 kHz PCM16 capture with 15,701 µs half-buffer period and `errors=0`; live RMS/frequency shown on LCD/serial, no cloud upload | Verified (meter/capture) |
@@ -31,5 +31,7 @@ board revision. The ST-LINK protocol is verified for this board over SWD.
 The local LCD font is the Project 1 Fredoka raster (SIL Open Font License 1.1)
 and the audio capture/ES8388 initialization is ported from the Project 1
 Spark-1 path; both are original project code/assets from the same course work.
-MicroSD/TF card read and AP3216C lux reference calibration remain pending
-physical card/reference availability.
+MicroSD/TF card read remains pending physical card availability.
+AP3216C lux is calibrated against a single phone Lux Meter reference
+(180 lx at raw 390 counts); consumer-phone spectral/placement uncertainty is
+recorded in `evidence/2026-12-17_lux-calibration.txt`.

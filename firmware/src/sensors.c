@@ -185,11 +185,14 @@ static bool ap3216c_read(SensorSnapshot *snapshot)
     const uint16_t raw_light = (uint16_t)als_low | ((uint16_t)als_high << 8);
     const uint16_t raw_ps = (uint16_t)ps_low | ((uint16_t)ps_high << 8);
 
-    /* Default ALS range is 0.35 lux/count. Proximity uses the low 4 bits
+    /* Phone lux-meter reference on 2026-12-17: ALS raw 390 counts at 180 lx.
+     * Zero-origin linear scale = 180/390 = 6/13 lx/count. In tenths:
+     * 60/13. The AP3216C datasheet default 0.35 lx/count would report
+     * 136.5 lx for that same reference point. Proximity uses the low 4 bits
      * of the first byte and the low 6 bits of the second byte. */
     snapshot->light_raw = raw_light;
     snapshot->light_lux_x10 =
-        round_nearest((int32_t)raw_light * 35, 10);
+        round_nearest((int32_t)raw_light * 60, 13);
     snapshot->proximity = (uint16_t)((raw_ps & 0x000FU) |
                                      (((raw_ps >> 8) & 0x003FU) << 4));
     snapshot->light_valid = true;

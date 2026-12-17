@@ -55,6 +55,12 @@ static void test_payload_builders(void)
     assert(strstr(payload, "nan") == NULL);
     assert(strstr(payload, "inf") == NULL);
 
+    TelemetryData verified_lux = data;
+    verified_lux.publish_lux = true;
+    assert(telemetry_format_json(payload, sizeof(payload), &verified_lux) > 0);
+    assert(strstr(payload, "\"light_raw\":512") != NULL);
+    assert(strstr(payload, "\"light_lux\":179.20") != NULL);
+
     TelemetryData empty = {
         .device_id = "rt-spark-01",
         .boot_id = "rt-spark-01-00000000",

@@ -24,9 +24,9 @@
 #define LABSENTINEL_CONSOLE_UART 0
 #define LABSENTINEL_CONSOLE_BAUD 115200
 
-/* Define only after the AP3216C lux scaling has been checked against a
- * reference meter. Until then telemetry reports raw ALS counts and
- * light_lux is null. */
-/* #define LABSENTINEL_LUX_VERIFIED 1 */
+/* AP3216C lux calibration: phone lux-meter reference on 2026-12-17 measured
+ * 180 lx at raw ALS 390 counts (zero-origin linear scale 6/13 lx/count).
+ * Telemetry reports raw ALS counts and calibrated light_lux. */
+#define LABSENTINEL_LUX_VERIFIED 1
 
 #endif

@@ -167,11 +167,11 @@ Linking .pio\build\rt_spark_f407zg_compile_only\firmware.elf
 Checking size .pio\build\rt_spark_f407zg_compile_only\firmware.elf
 Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
 RAM:   [=====     ]  50.5% (used 66240 bytes from 131072 bytes)
-Flash: [=         ]  12.4% (used 129632 bytes from 1048576 bytes)
+Flash: [=         ]  12.4% (used 129656 bytes from 1048576 bytes)
 Building .pio\build\rt_spark_f407zg_compile_only\firmware.bin
-========================= [SUCCESS] Took 11.23 seconds =========================
+========================= [SUCCESS] Took 14.04 seconds =========================
 
 Environment                   Status    Duration
 ----------------------------  --------  ------------
-rt_spark_f407zg_compile_only  SUCCESS   00:00:11.227
-========================= 1 succeeded in 00:00:11.227 =========================
+rt_spark_f407zg_compile_only  SUCCESS   00:00:14.041
+========================= 1 succeeded in 00:00:14.041 =========================
